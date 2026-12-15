@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum ProductCategory {
+  Robusta
+  Arabica
+  Excelsa
+}
+
+enum CoffeeSize {
+  G100  @map("100gr")
+  G500  @map("500gr")
+  G1000 @map("1000gr")
+}
+
+enum TestimonialSource {
+  Shopee
+  WhatsApp
+  Google
+  Lainnya
+}
+
+model Product {
+  id           String          @id @default(cuid())
+  slug         String          @unique
+  name         String
+  category     ProductCategory
+  origin       String
+  roastLevel   String
+  notes        String
+  description  String          @db.Text
+  grindOptions Json
+  shopeeUrl    String
+  tokopediaUrl String?
+  isFeatured   Boolean         @default(false)
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  sizes        ProductSize[]
+  images       ProductImage[]
+  testimonials Testimonial[]
+
+  @@index([isActive, isFeatured, createdAt])
+  @@index([isActive, category])
+}
+
+model ProductSize {
+  id          String     @id @default(cuid())
+  productId   String
+  product     Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size        CoffeeSize
+  price       Int
+  isAvailable Boolean    @default(true)
+
+  @@unique([productId, size])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  publicId  String?
+  altText   String
+  sortOrder Int     @default(0)
+  isPrimary Boolean @default(false)
+
+  @@index([productId, sortOrder])
+}
+
+model Testimonial {
+  id          String            @id @default(cuid())
+  authorName  String
+  source      TestimonialSource
+  rating      Int
+  content     String            @db.Text
+  productId   String?
+  product     Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  isPublished Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([isPublished, createdAt])
+  @@index([productId])
+}
+
+model AdminUser {
+  id           String         @id @default(cuid())
+  username     String         @unique
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     AdminSession[]
+}
+
+model AdminSession {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  adminId   String
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+
+  @@index([expiresAt])
+  @@index([adminId])
+}

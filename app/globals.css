@@ -1,26 +1,110 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Light mode only: prevent prefers-color-scheme: dark from activating dark:* utilities in generated UI primitives */
+@custom-variant dark (&:where(.never-dark, .never-dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Kopi Rakyat — Warm Coffee Roastery Semantic Tokens */
+  --color-base: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2EBE1;
+  --color-surface-border: #E4D9CB;
+  --color-copy-primary: #1C1613;
+  --color-copy-muted: #63564B;
+  --color-brand: #5C3A21;
+  --color-brand-hover: #432916;
+  --color-brand-foreground: #FAF7F2;
+  --color-accent: #B86B2B;
+  --color-accent-dim: #F6E6D4;
+  --color-success: #2E6B47;
+  --color-danger: #B4342D;
+
+  /* shadcn/ui Base Variables mapped to Semantic Tokens */
+  --background: var(--color-base);
+  --foreground: var(--color-copy-primary);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-copy-primary);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-copy-primary);
+  --primary: var(--color-brand);
+  --primary-foreground: var(--color-brand-foreground);
+  --secondary: var(--color-surface-muted);
+  --secondary-foreground: var(--color-copy-primary);
+  --muted: var(--color-surface-muted);
+  --muted-foreground: var(--color-copy-muted);
+  --accent: var(--color-accent);
+  --accent-foreground: var(--color-brand-foreground);
+  --destructive: var(--color-danger);
+  --destructive-foreground: var(--color-brand-foreground);
+  --border: var(--color-surface-border);
+  --input: var(--color-surface-border);
+  --ring: var(--color-brand);
+  --radius: 0.625rem;
 }
 
 @theme inline {
+  /* Semantic Roastery Color Tokens */
+  --color-base: #FAF7F2;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2EBE1;
+  --color-surface-border: #E4D9CB;
+  --color-copy-primary: #1C1613;
+  --color-copy-muted: #63564B;
+  --color-brand: #5C3A21;
+  --color-brand-hover: #432916;
+  --color-brand-foreground: #FAF7F2;
+  --color-accent: #B86B2B;
+  --color-accent-dim: #F6E6D4;
+  --color-success: #2E6B47;
+  --color-danger: #B4342D;
+
+  /* shadcn/ui Semantic Aliases */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Typography */
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Radius Scale */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  html {
+    @apply font-sans;
+  }
+
+  body {
+    @apply bg-base text-copy-primary font-sans;
+  }
 }

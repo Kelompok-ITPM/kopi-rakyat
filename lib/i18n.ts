@@ -21,3 +21,1020 @@ export function switchLocalePath(pathname: string, targetLocale: Locale): string
   const nextPath = `/${segments.join("/")}`;
   return query ? `${nextPath}?${query}` : nextPath;
 }
+
+export function localePath(locale: Locale, path = ""): string {
+  const cleanPath = path.replace(/^\/+/, "");
+  return cleanPath ? `/${locale}/${cleanPath}` : `/${locale}`;
+}
+
+export interface PolicySection {
+  title: string;
+  paragraphs: readonly string[];
+  bullets?: readonly string[];
+}
+
+export interface Dictionary {
+  meta: {
+    siteName: string;
+    defaultTitle: string;
+    defaultDescription: string;
+  };
+  accessibility: {
+    skipToContent: string;
+  };
+  nav: {
+    home: string;
+    catalog: string;
+    about: string;
+    reviews: string;
+    policy: string;
+    logoAriaLabel: string;
+    mainNavAriaLabel: string;
+    mobileNavAriaLabel: string;
+    openMenuAriaLabel: string;
+    mobileMenuTitle: string;
+    mobileMenuDescription: string;
+    languageSwitcherAriaLabel: string;
+    languages: Record<
+      Locale,
+      {
+        full: string;
+        short: string;
+      }
+    >;
+  };
+  footer: {
+    tagline: string;
+    description: string;
+    columns: {
+      explore: string;
+      information: string;
+      contact: string;
+    };
+    informationNote: string;
+    policyLinks: {
+      overview: string;
+      refund: string;
+      shipping: string;
+    };
+    contact: {
+      emailAriaLabel: string;
+      whatsappAriaLabel: string;
+      locationLabel: string;
+      address: string;
+      hoursLabel: string;
+      hours: string;
+    };
+    copyright: string;
+  };
+  landing: {
+    metaTitle: string;
+    metaDescription: string;
+    hero: {
+      title: string;
+      subtitle: string;
+      cta: string;
+      imageAlt: string;
+    };
+    latestDrop: {
+      heading: string;
+      subtitle: string;
+      viewAllCta: string;
+    };
+    special: {
+      heading: string;
+      intro: string;
+      imageAlt: string;
+      readStoryCta: string;
+      pillars: readonly {
+        title: string;
+        description: string;
+      }[];
+    };
+    hands: {
+      heading: string;
+      subtitle: string;
+      roles: readonly {
+        title: string;
+        description: string;
+        imageAlt: string;
+      }[];
+    };
+    testimonialsPreview: {
+      eyebrow: string;
+      heading: string;
+      subtitle: string;
+      viewAllCta: string;
+    };
+  };
+  catalog: {
+    metaTitle: string;
+    metaDescription: string;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    filterAll: string;
+    showingProductsPrefix: string;
+    showingProductsSuffix: string;
+    startingFrom: string;
+    emptyFilterTitle: string;
+    emptyFilterDescription: string;
+    resetFilterCta: string;
+    emptyCatalogTitle: string;
+    emptyCatalogDescription: string;
+    backHomeCta: string;
+  };
+  productDetail: {
+    breadcrumbHome: string;
+    breadcrumbCatalog: string;
+    originLabel: string;
+    roastLabel: string;
+    tastingNotesLabel: string;
+    sizeLabel: string;
+    grindLabel: string;
+    grindHelperText: string;
+    buyOnShopee: string;
+    shopeeUnavailable: string;
+    buyOnTokopedia: string;
+    descriptionHeading: string;
+    notFoundTitle: string;
+    notFoundDescription: string;
+    backToCatalogCta: string;
+  };
+  about: {
+    metaTitle: string;
+    metaDescription: string;
+    eyebrow: string;
+    heading: string;
+    lead: string;
+    storyParagraphs: readonly string[];
+    imageAlt: string;
+    imageCaption: string;
+    craftEyebrow: string;
+    craftHeading: string;
+    craftIntro: string;
+    pillars: readonly {
+      number: string;
+      title: string;
+      description: string;
+    }[];
+    closingEyebrow: string;
+    closingHeading: string;
+    closingDescription: string;
+    closingCta: string;
+  };
+  policy: {
+    eyebrow: string;
+    navAriaLabel: string;
+    tabs: {
+      overview: string;
+      refund: string;
+      shipping: string;
+    };
+    footerContactHint: string;
+    overview: {
+      metaTitle: string;
+      metaDescription: string;
+      title: string;
+      subtitle: string;
+      sections: readonly PolicySection[];
+      quickLinksHeading: string;
+      refundCard: {
+        title: string;
+        description: string;
+        cta: string;
+      };
+      shippingCard: {
+        title: string;
+        description: string;
+        cta: string;
+      };
+    };
+    refund: {
+      metaTitle: string;
+      metaDescription: string;
+      title: string;
+      subtitle: string;
+      sections: readonly PolicySection[];
+    };
+    shipping: {
+      metaTitle: string;
+      metaDescription: string;
+      title: string;
+      subtitle: string;
+      sections: readonly PolicySection[];
+    };
+  };
+  reviews: {
+    metaTitle: string;
+    metaDescription: string;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    totalReviewsLabel: string;
+    averageRatingLabel: string;
+    ratingAriaPrefix: string;
+    ratingAriaOutOf: string;
+    ctaHeading: string;
+    ctaDescription: string;
+    ctaButton: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyCta: string;
+  };
+}
+
+const DICTIONARIES: Record<Locale, Dictionary> = {
+  id: {
+    meta: {
+      siteName: "Kopi Rakyat",
+      defaultTitle: "Kopi Rakyat — Cafe & Roastery Malang",
+      defaultDescription:
+        "Kopi Rakyat Cafe & Roastery Malang sejak 2013. Katalog resmi kopi sangrai biji utuh dan bubuk pilihan dari Dampit dalam kemasan 100gr, 500gr, dan 1000gr.",
+    },
+    accessibility: {
+      skipToContent: "Lewati ke konten utama",
+    },
+    nav: {
+      home: "Beranda",
+      catalog: "Katalog",
+      about: "Tentang Kami",
+      reviews: "Testimoni",
+      policy: "Kebijakan",
+      logoAriaLabel: "Kopi Rakyat — Kembali ke Beranda",
+      mainNavAriaLabel: "Navigasi Utama",
+      mobileNavAriaLabel: "Navigasi Mobile",
+      openMenuAriaLabel: "Buka menu navigasi",
+      mobileMenuTitle: "Menu Navigasi",
+      mobileMenuDescription: "Navigasi halaman utama Kopi Rakyat",
+      languageSwitcherAriaLabel: "Pilih bahasa tampilan",
+      languages: {
+        id: {
+          full: "Bahasa Indonesia",
+          short: "Indo",
+        },
+        en: {
+          full: "English",
+          short: "Eng",
+        },
+      },
+    },
+    footer: {
+      tagline: "Cafe & Roastery, Malang — Sejak 2013",
+      description:
+        "Menyangrai biji kopi pilihan dari lereng Dampit, Malang dalam bentuk biji utuh dan bubuk segar untuk seduhan rumahan maupun kedai kopi.",
+      columns: {
+        explore: "Navigasi",
+        information: "Informasi",
+        contact: "Kontak",
+      },
+      informationNote:
+        "Panduan etalase resmi, pembelian melalui marketplace, pengembalian, dan pengiriman.",
+      policyLinks: {
+        overview: "Ringkasan Kebijakan",
+        refund: "Kebijakan Pengembalian",
+        shipping: "Kebijakan Pengiriman",
+      },
+      contact: {
+        emailAriaLabel: "Kirim email ke Kopi Rakyat",
+        whatsappAriaLabel: "Hubungi Kopi Rakyat melalui WhatsApp",
+        locationLabel: "Lokasi Roastery",
+        address: "Jl. Soekarno-Hatta No. 45, Lowokwaru, Kota Malang, Jawa Timur",
+        hoursLabel: "Jam Operasional",
+        hours: "Senin – Minggu, 09.00 – 21.00 WIB",
+      },
+      copyright: "© Kopi Rakyat Malang",
+    },
+    landing: {
+      metaTitle: "Kopi Rakyat — Cafe & Roastery Malang Sejak 2013",
+      metaDescription:
+        "Kopi sangrai segar dari Dampit, Malang dalam pilihan kemasan 100gr, 500gr, dan 1000gr serta empat tingkat gilingan.",
+      hero: {
+        title: "Kopi Dampit Sangrai Segar dari Malang",
+        subtitle:
+          "Kopi Rakyat menyangrai biji pilihan sejak 2013 untuk seduhan rumahan dan kedai kopi.",
+        cta: "Jelajahi Katalog",
+        imageAlt:
+          "Koleksi lima kemasan kopi sangrai Kopi Rakyat Malang dengan latar studio gelap",
+      },
+      latestDrop: {
+        heading: "Rilisan Terbaru",
+        subtitle:
+          "Pilihan kopi sangrai segar Dampit dalam bentuk biji utuh dan bubuk dengan kemasan 100gr, 500gr, dan 1000gr.",
+        viewAllCta: "Lihat Semua Katalog",
+      },
+      special: {
+        heading: "What Makes Kopi Rakyat So Special",
+        intro:
+          "Sejak 2013 di Malang, kami menjaga kesederhanaan proses sangrai agar karakter alami kopi Dampit hadir utuh di setiap cangkir.",
+        imageAlt:
+          "Petani kopi memeriksa biji kopi yang dikeringkan di para-para rumah pengering dataran tinggi",
+        readStoryCta: "Baca Cerita Lengkap Kami",
+        pillars: [
+          {
+            title: "Biji Pilihan Dampit",
+            description:
+              "Berfokus pada Robusta, Arabica, Lanang, dan Excelsa pilihan dari lereng Dampit dan sekitarnya.",
+          },
+          {
+            title: "Sangrai Segar Sejak 2013",
+            description:
+              "Disangrai terukur di Malang dengan profil roast yang konsisten untuk menjaga keseimbangan rasa.",
+          },
+          {
+            title: "Gilingan Sesuai Seduhan",
+            description:
+              "Tersedia pilihan Biji Utuh, Kasar, Sedang, dan Halus dalam ukuran kemasan 100gr, 500gr, dan 1000gr.",
+          },
+          {
+            title: "Harga & Transaksi Terbuka",
+            description:
+              "Informasi produk dan harga tercatat jelas di etalase dengan transaksi aman lewat toko resmi Shopee.",
+          },
+        ],
+      },
+      hands: {
+        heading: "Tangan yang Membantu Kopi Rakyat",
+        subtitle:
+          "Kerja teliti dari kebun dataran tinggi Dampit hingga setiap kemasan kopi yang disegel rapi di Malang.",
+        roles: [
+          {
+            title: "Petani Kopi Dampit",
+            description:
+              "Mitra petani di lereng Dampit, Malang yang merawat kebun, memetik buah kopi matang secara selektif, dan mengeringkan biji secara terjaga di rumah pengering.",
+            imageAlt:
+              "Proses pengeringan dan penyortiran biji kopi di rumah pengering petani Dampit",
+          },
+          {
+            title: "Penyangrai (Roaster) Malang",
+            description:
+              "Tim sangrai Kopi Rakyat sejak 2013 yang menjaga konsistensi profil roast agar karakter alami cokelat, kacang, rempah, dan citrus tetap seimbang di setiap batch.",
+            imageAlt:
+              "Biji kopi sangrai pilihan Kopi Rakyat yang disiapkan di roastery Malang",
+          },
+          {
+            title: "Tim Sortir, Giling & Pengemasan",
+            description:
+              "Tangan teliti di balik penyortiran biji akhir, penggilingan segar sesuai pilihan Biji Utuh hingga Halus, dan penyegelan kemasan 100gr, 500gr, hingga 1000gr.",
+            imageAlt:
+              "Kemasan kopi sangrai Kopi Rakyat siap kirim dalam berbagai ukuran berat",
+          },
+        ],
+      },
+      testimonialsPreview: {
+        eyebrow: "ULASAN TERKURASI",
+        heading: "Kata Penikmat Kopi Rakyat",
+        subtitle:
+          "Ulasan terkurasi dari pembeli Kopi Rakyat di Shopee, WhatsApp, dan Google.",
+        viewAllCta: "Lihat Semua Testimoni",
+      },
+    },
+    catalog: {
+      metaTitle: "Katalog Kopi",
+      metaDescription:
+        "Jelajahi katalog resmi Kopi Rakyat Malang: Robusta, Arabica, Lanang, dan Excelsa dalam kemasan 100gr, 500gr, dan 1000gr.",
+      eyebrow: "ETALASE KOPI",
+      title: "Katalog Kopi Rakyat",
+      subtitle:
+        "Tersedia dalam ukuran kemasan 100gr, 500gr, dan 1000gr dengan pilihan Biji Utuh, Kasar, Sedang, dan Halus.",
+      filterAll: "Semua",
+      showingProductsPrefix: "Menampilkan",
+      showingProductsSuffix: "produk",
+      startingFrom: "Mulai",
+      emptyFilterTitle: "Belum ada kopi yang cocok dengan filter ini.",
+      emptyFilterDescription:
+        "Coba pilih kategori kopi lainnya atau tampilkan seluruh katalog kami.",
+      resetFilterCta: "Reset Filter",
+      emptyCatalogTitle: "Katalog produk sedang diperbarui.",
+      emptyCatalogDescription:
+        "Silakan kembali beberapa saat lagi untuk melihat koleksi kopi sangrai terbaru kami.",
+      backHomeCta: "Kembali ke Beranda",
+    },
+    productDetail: {
+      breadcrumbHome: "Beranda",
+      breadcrumbCatalog: "Katalog",
+      originLabel: "Asal Biji",
+      roastLabel: "Profil Sangrai",
+      tastingNotesLabel: "Catatan Rasa",
+      sizeLabel: "Ukuran Kemasan",
+      grindLabel: "Pilihan Gilingan",
+      grindHelperText:
+        "Pilihan gilingan digunakan sebagai referensi saat memesan di marketplace dan tidak mengubah harga.",
+      buyOnShopee: "Beli di Shopee",
+      shopeeUnavailable: "Tautan Shopee belum tersedia",
+      buyOnTokopedia: "Beli di Tokopedia",
+      descriptionHeading: "Tentang Kopi Ini",
+      notFoundTitle: "Produk tidak ditemukan",
+      notFoundDescription:
+        "Produk yang Anda cari mungkin sudah tidak tersedia atau tautannya telah berubah.",
+      backToCatalogCta: "Kembali ke Katalog",
+    },
+    about: {
+      metaTitle: "Tentang Kami",
+      metaDescription:
+        "Kisah Kopi Rakyat — Cafe & Roastery di Malang sejak 2013 yang menyangrai kopi pilihan dari lereng Dampit.",
+      eyebrow: "TENTANG KOPI RAKYAT",
+      heading: "Menyangrai Kopi Dampit di Malang Sejak 2013",
+      lead:
+        "Kopi Rakyat lahir di Malang sebagai Cafe & Roastery yang berfokus pada kopi sangrai jujur dalam bentuk biji utuh maupun bubuk segar.",
+      storyParagraphs: [
+        "Berangkat dari kedekatan kami dengan hasil bumi lereng Dampit di Kabupaten Malang, Kopi Rakyat memulai perjalanan sangrai pada tahun 2013 dengan satu tujuan sederhana: menghadirkan kopi sangrai yang konsisten, mudah dinikmati di rumah, dan dapat diandalkan untuk kebutuhan kedai.",
+        "Setiap varian—mulai dari Robusta Dampit yang pekat, Arabica beraroma bersih, Biji Lanang yang padat karakter, hingga Excelsa yang khas—disiapkan dalam kemasan 100gr, 500gr, dan 1000gr serta digiling segar sesuai metode seduh Anda.",
+      ],
+      imageAlt:
+        "Petani kopi memeriksa biji kopi yang sedang dikeringkan di para-para rumah pengering",
+      imageCaption:
+        "Pemilihan dan pengeringan biji kopi yang terjaga menjadi fondasi rasa sebelum proses sangrai di Malang.",
+      craftEyebrow: "KEAHLIAN & PRINSIP SANGRAI",
+      craftHeading: "Tiga Pilar di Balik Setiap Kemasan",
+      craftIntro:
+        "Kami menjaga proses dari pemilihan bahan baku hingga informasi pembelian agar pengalaman menikmati kopi terasa lugas dan dapat dipercaya.",
+      pillars: [
+        {
+          number: "01",
+          title: "Asal Biji Pilihan",
+          description:
+            "Berfokus pada kopi Dampit—Robusta, Arabica, Lanang, dan Excelsa—yang diseleksi untuk menjaga karakter rasa alami cokelat, kacang, rempah, dan buah yang bersih.",
+        },
+        {
+          number: "02",
+          title: "Gilingan Sesuai Seduhan",
+          description:
+            "Tersedia dalam empat pilihan: Biji Utuh, Kasar, Sedang, dan Halus agar cocok untuk tubruk, pour-over, French press, hingga espresso rumahan maupun kedai kopi.",
+        },
+        {
+          number: "03",
+          title: "Transparansi & Kemudahan",
+          description:
+            "Seluruh detail berat kemasan, profil sangrai, dan harga tersaji rapi di etalase ini, sementara transaksi tetap aman melalui toko resmi Kopi Rakyat di marketplace.",
+        },
+      ],
+      closingEyebrow: "CAFE & ROASTERY MALANG — SEJAK 2013",
+      closingHeading: "Temukan Kopi yang Pas untuk Seduhan Harian Anda",
+      closingDescription:
+        "Jelajahi seluruh varian biji utuh dan bubuk Kopi Rakyat dalam kemasan 100gr, 500gr, hingga 1000gr. Untuk pertanyaan langsung, silakan hubungi kami melalui ikon Email atau WhatsApp di bagian footer.",
+      closingCta: "Lihat Katalog Kopi",
+    },
+    policy: {
+      eyebrow: "INFORMASI & KEBIJAKAN",
+      navAriaLabel: "Navigasi halaman kebijakan",
+      tabs: {
+        overview: "Ringkasan Kebijakan",
+        refund: "Kebijakan Pengembalian",
+        shipping: "Kebijakan Pengiriman",
+      },
+      footerContactHint:
+        "Masih ada pertanyaan mengenai produk atau pesanan Anda? Gunakan ikon Email atau WhatsApp pada kolom Kontak di bagian footer.",
+      overview: {
+        metaTitle: "Ringkasan Kebijakan",
+        metaDescription:
+          "Ringkasan peran etalase resmi Kopi Rakyat Malang dan mekanisme pembelian aman melalui marketplace resmi.",
+        title: "Ringkasan Kebijakan Kopi Rakyat",
+        subtitle:
+          "Panduan singkat mengenai fungsi etalase resmi ini serta mekanisme pembelian, pengembalian, dan pengiriman pesanan kopi Anda.",
+        sections: [
+          {
+            title: "Peran Website Etalase Resmi",
+            paragraphs: [
+              "Website Kopi Rakyat berfungsi sebagai katalog resmi untuk membantu Anda mengenal asal biji, profil sangrai, catatan rasa, pilihan ukuran kemasan (100gr, 500gr, 1000gr), opsi gilingan (Biji Utuh, Kasar, Sedang, Halus), serta referensi harga resmi dari roastery kami di Malang.",
+              "Kami tidak memproses pembayaran, keranjang belanja, maupun kalkulasi ongkos kirim secara langsung di website ini agar seluruh transaksi tetap sederhana dan aman.",
+            ],
+          },
+          {
+            title: "Transaksi Melalui Marketplace Resmi",
+            paragraphs: [
+              "Setiap tombol pembelian pada halaman detail produk mengarahkan Anda langsung ke toko resmi Kopi Rakyat di Shopee (serta Tokopedia bila tersedia pada produk tersebut).",
+            ],
+            bullets: [
+              "Pembayaran, promo pengiriman, dan rekening bersama dilindungi sepenuhnya oleh sistem marketplace resmi.",
+              "Pilihan ukuran kemasan dan catatan tingkat gilingan dapat dikonfirmasi kembali pada halaman pesanan marketplace sebelum checkout.",
+              "Segala bentuk pelacakan kurir dan pengajuan komplain pesanan mengikuti alur resmi aplikasi marketplace terkait.",
+            ],
+          },
+        ],
+        quickLinksHeading: "Detail Kebijakan Lainnya",
+        refundCard: {
+          title: "Kebijakan Pengembalian & Komplain",
+          description:
+            "Ketentuan kemasan rusak, ketidaksesuaian ukuran atau gilingan, syarat video unboxing, dan alur resolusi resmi Shopee.",
+          cta: "Baca Kebijakan Pengembalian",
+        },
+        shippingCard: {
+          title: "Kebijakan Pengiriman & Pengemasan",
+          description:
+            "Jadwal pemrosesan pesanan, standar pengemasan kopi sangrai segar, pilihan kurir marketplace, dan pelacakan paket.",
+          cta: "Baca Kebijakan Pengiriman",
+        },
+      },
+      refund: {
+        metaTitle: "Kebijakan Pengembalian",
+        metaDescription:
+          "Kebijakan pengembalian barang, syarat video unboxing, dan prosedur komplain pesanan Kopi Rakyat melalui marketplace resmi.",
+        title: "Kebijakan Pengembalian & Komplain",
+        subtitle:
+          "Kami menjaga setiap kemasan kopi sebelum dikirim. Berikut ketentuan jelas apabila terjadi kendala pada pesanan yang Anda terima.",
+        sections: [
+          {
+            title: "Kondisi yang Memenuhi Syarat Pengajuan Komplain",
+            paragraphs: [
+              "Pengajuan komplain atau pengembalian dana/barang dapat diproses apabila pesanan yang diterima mengalami kendala berikut:",
+            ],
+            bullets: [
+              "Kemasan kopi robek, bocor, atau rusak berat saat diterima dari kurir.",
+              "Ukuran berat kemasan (100gr, 500gr, atau 1000gr) tidak sesuai dengan pesanan yang dibayar.",
+              "Tingkat gilingan (Biji Utuh, Kasar, Sedang, atau Halus) atau varian kopi yang dikirim tidak sesuai dengan pesanan pada catatan marketplace.",
+            ],
+          },
+          {
+            title: "Syarat Bukti Unboxing",
+            paragraphs: [
+              "Untuk mempercepat verifikasi bersama pihak marketplace dan tim pengemasan kami, harap sertakan bukti berikut saat mengajukan komplain:",
+            ],
+            bullets: [
+              "Video unboxing utuh tanpa jeda sejak paket masih tersegel rapi hingga isi kemasan dan label produk terlihat jelas.",
+              "Foto resi pengiriman serta foto bagian kemasan yang mengalami kerusakan atau ketidaksesuaian.",
+              "Pengajuan dilakukan sebelum status pesanan selesai otomatis atau masih dalam masa garansi pengembalian di aplikasi marketplace.",
+            ],
+          },
+          {
+            title: "Mekanisme Resolusi Resmi di Shopee & Marketplace",
+            paragraphs: [
+              "Seluruh proses pengembalian barang maupun pengembalian dana mengikuti mekanisme Pusat Resolusi resmi Shopee (atau Tokopedia jika dipesan melalui Tokopedia).",
+              "Website ini tidak menyediakan formulir tiket komplain otomatis. Cukup ajukan pengembalian langsung dari halaman detail pesanan Anda di aplikasi marketplace agar dana dan perlindungan pembeli tetap terjaga.",
+            ],
+          },
+          {
+            title: "Pengecualian Pengembalian",
+            paragraphs: [
+              "Karena kopi merupakan produk pangan sangrai segar yang sering digiling sesuai pesanan, pengembalian tidak berlaku untuk:",
+            ],
+            bullets: [
+              "Perbedaan preferensi rasa pribadi apabila produk, berat, dan tingkat gilingan sudah sesuai pesanan.",
+              "Kesalahan pemilihan varian berat atau tingkat gilingan dari pihak pembeli saat checkout.",
+              "Kemasan yang telah dibuka tanpa disertai bukti video unboxing yang menunjukkan kendala sejak awal.",
+            ],
+          },
+        ],
+      },
+      shipping: {
+        metaTitle: "Kebijakan Pengiriman",
+        metaDescription:
+          "Informasi jadwal pemrosesan, pengemasan kopi sangrai segar, pilihan kurir, dan pelacakan pengiriman Kopi Rakyat Malang.",
+        title: "Kebijakan Pengiriman & Pengemasan",
+        subtitle:
+          "Setiap pesanan kopi Kopi Rakyat disiapkan dari roastery kami di Malang dengan pengemasan rapat agar aroma dan kesegaran tetap terjaga di perjalanan.",
+        sections: [
+          {
+            title: "Jadwal Pemrosesan & Batas Waktu Pesanan",
+            paragraphs: [
+              "Pesanan yang terkonfirmasi lunas di toko resmi marketplace sebelum pukul 14.00 WIB pada hari kerja diprioritaskan untuk diproses dan diserahkan ke kurir pada hari yang sama.",
+              "Pesanan yang masuk setelah batas waktu tersebut, pada hari Minggu, atau hari libur nasional akan diproses pada hari operasional berikutnya.",
+            ],
+          },
+          {
+            title: "Standar Pengemasan Kopi Sangrai & Bubuk",
+            paragraphs: [
+              "Setiap varian 100gr, 500gr, dan 1000gr dikemas dalam kantong kopi food-grade bersegel rapat untuk menjaga kualitas aroma.",
+            ],
+            bullets: [
+              "Untuk pesanan kopi bubuk (Kasar, Sedang, atau Halus), penggilingan dilakukan segar menjelang pengemasan berdasarkan catatan pesanan Anda.",
+              "Paket dilapisi pelindung tambahan agar kemasan tidak mudah tertekan atau robek selama proses pengiriman antarkota.",
+            ],
+          },
+          {
+            title: "Pilihan Kurir & Ongkos Kirim",
+            paragraphs: [
+              "Layanan ekspedisi (reguler, hemat, maupun kargo untuk pembelian jumlah besar) serta estimasi ongkos kirim dipilih dan dihitung langsung melalui halaman checkout Shopee atau Tokopedia.",
+              "Website etalase ini tidak menyediakan kalkulator ongkos kirim mandiri agar tarif selalu akurat sesuai alamat dan promo pengiriman akun marketplace Anda.",
+            ],
+          },
+          {
+            title: "Pelacakan Status Pengiriman",
+            paragraphs: [
+              "Nomor resi otomatis terbit di aplikasi marketplace segera setelah paket diserahkan ke pihak kurir. Anda dapat memantau pergerakan paket secara langsung melalui menu Pesanan Saya di aplikasi Shopee atau Tokopedia.",
+            ],
+          },
+        ],
+      },
+    },
+    reviews: {
+      metaTitle: "Testimoni Pelanggan",
+      metaDescription:
+        "Kumpulan ulasan terkurasi dari penikmat Kopi Rakyat Malang di Shopee, WhatsApp, dan Google.",
+      eyebrow: "ULASAN TERKURASI",
+      title: "Testimoni Pelanggan",
+      subtitle:
+        "Ulasan terkurasi dari pembeli Kopi Rakyat melalui Shopee, WhatsApp, dan Google.",
+      totalReviewsLabel: "ulasan terkurasi",
+      averageRatingLabel: "rata-rata rating",
+      ratingAriaPrefix: "Rating",
+      ratingAriaOutOf: "dari 5",
+      ctaHeading: "Ingin mencoba seduhan Kopi Rakyat?",
+      ctaDescription:
+        "Jelajahi seluruh pilihan biji utuh dan bubuk sangrai segar dari Malang.",
+      ctaButton: "Jelajahi Katalog",
+      emptyTitle: "Belum ada testimoni yang ditampilkan saat ini.",
+      emptyDescription:
+        "Sambil menunggu ulasan terbaru dikurasi, Anda dapat melihat katalog kopi sangrai kami.",
+      emptyCta: "Lihat Katalog Kopi",
+    },
+  },
+  en: {
+    meta: {
+      siteName: "Kopi Rakyat",
+      defaultTitle: "Kopi Rakyat — Cafe & Roastery Malang",
+      defaultDescription:
+        "Kopi Rakyat Cafe & Roastery in Malang since 2013. Official storefront catalog of freshly roasted Dampit whole-bean and ground coffee in 100gr, 500gr, and 1000gr.",
+    },
+    accessibility: {
+      skipToContent: "Skip to main content",
+    },
+    nav: {
+      home: "Home",
+      catalog: "Catalog",
+      about: "About Us",
+      reviews: "Reviews",
+      policy: "Policy",
+      logoAriaLabel: "Kopi Rakyat — Back to Home",
+      mainNavAriaLabel: "Main Navigation",
+      mobileNavAriaLabel: "Mobile Navigation",
+      openMenuAriaLabel: "Open navigation menu",
+      mobileMenuTitle: "Navigation Menu",
+      mobileMenuDescription: "Browse Kopi Rakyat public pages",
+      languageSwitcherAriaLabel: "Select display language",
+      languages: {
+        id: {
+          full: "Bahasa Indonesia",
+          short: "Indo",
+        },
+        en: {
+          full: "English",
+          short: "Eng",
+        },
+      },
+    },
+    footer: {
+      tagline: "Cafe & Roastery, Malang — Since 2013",
+      description:
+        "Roasting selected coffee beans from the slopes of Dampit, Malang in whole-bean and freshly ground bags for home brewers and coffee shops.",
+      columns: {
+        explore: "Explore",
+        information: "Information",
+        contact: "Contact",
+      },
+      informationNote:
+        "Official catalog guidance, marketplace checkout, returns, and shipping notes.",
+      policyLinks: {
+        overview: "Policy Overview",
+        refund: "Refund Policy",
+        shipping: "Shipping Policy",
+      },
+      contact: {
+        emailAriaLabel: "Send an email to Kopi Rakyat",
+        whatsappAriaLabel: "Contact Kopi Rakyat on WhatsApp",
+        locationLabel: "Roastery Location",
+        address: "Jl. Soekarno-Hatta No. 45, Lowokwaru, Malang, East Java",
+        hoursLabel: "Operating Hours",
+        hours: "Mon – Sun, 09:00 – 21:00 WIB",
+      },
+      copyright: "© Kopi Rakyat Malang",
+    },
+    landing: {
+      metaTitle: "Kopi Rakyat — Cafe & Roastery Malang Since 2013",
+      metaDescription:
+        "Freshly roasted Dampit coffee from Malang in 100gr, 500gr, and 1000gr packs with four grind options.",
+      hero: {
+        title: "Freshly Roasted Dampit Coffee from Malang",
+        subtitle:
+          "Kopi Rakyat has been roasting selected coffee beans since 2013 for home brewers and cafes.",
+        cta: "Explore Catalog",
+        imageAlt:
+          "Five Kopi Rakyat roasted coffee bags photographed against a dark studio backdrop",
+      },
+      latestDrop: {
+        heading: "Latest Drop",
+        subtitle:
+          "Freshly roasted Dampit whole-bean and ground releases available in 100gr, 500gr, and 1000gr.",
+        viewAllCta: "View Full Catalog",
+      },
+      special: {
+        heading: "What Makes Kopi Rakyat So Special",
+        intro:
+          "In Malang since 2013, we keep roasting honest and consistent so the natural character of Dampit coffee comes through in every cup.",
+        imageAlt:
+          "Coffee farmer inspecting coffee beans drying on raised beds inside a highland drying house",
+        readStoryCta: "Read Our Full Story",
+        pillars: [
+          {
+            title: "Selected Dampit Beans",
+            description:
+              "Focused on Dampit Robusta, Arabica, Peaberry (Lanang), and Excelsa sourced from East Java highlands.",
+          },
+          {
+            title: "Freshly Roasted Since 2013",
+            description:
+              "Small-batch roasting in Malang with consistent roast profiles that keep sweetness and body balanced.",
+          },
+          {
+            title: "Grind Matched to Your Brew",
+            description:
+              "Available in Whole Bean, Coarse, Medium, and Fine grinds across 100gr, 500gr, and 1000gr packs.",
+          },
+          {
+            title: "Transparent Pricing & Safe Checkout",
+            description:
+              "Clear storefront specs and pricing paired with buyer-protected checkout on our official Shopee store.",
+          },
+        ],
+      },
+      hands: {
+        heading: "The Hands Behind Kopi Rakyat",
+        subtitle:
+          "Dedicated craft from Dampit highland drying beds to every freshly sealed bag in Malang.",
+        roles: [
+          {
+            title: "Dampit Coffee Farmers",
+            description:
+              "Partner growers on the slopes of Dampit, Malang who tend the farms, hand-pick ripe cherries selectively, and dry the beans carefully on raised beds.",
+            imageAlt:
+              "Coffee beans drying and being inspected on raised drying beds in Dampit",
+          },
+          {
+            title: "Malang Roasters",
+            description:
+              "Our Malang roasting crew since 2013, maintaining balanced roast curves so natural chocolate, nutty, spice, and citrus notes stay consistent batch after batch.",
+            imageAlt:
+              "Freshly roasted coffee beans prepared at the Kopi Rakyat roastery in Malang",
+          },
+          {
+            title: "Sorting, Grinding & Packing Crew",
+            description:
+              "Careful hands handling final bean sorting, fresh grinding from Whole Bean to Fine, and sealing every 100gr, 500gr, and 1000gr bag before dispatch.",
+            imageAlt:
+              "Sealed Kopi Rakyat roasted coffee bags ready for shipment across pack sizes",
+          },
+        ],
+      },
+      testimonialsPreview: {
+        eyebrow: "CURATED REVIEWS",
+        heading: "What Coffee Drinkers Say",
+        subtitle:
+          "Curated reviews from verified Kopi Rakyat buyers on Shopee, WhatsApp, and Google.",
+        viewAllCta: "View All Reviews",
+      },
+    },
+    catalog: {
+      metaTitle: "Coffee Catalog",
+      metaDescription:
+        "Browse the official Kopi Rakyat Malang catalog: Robusta, Arabica, Lanang, and Excelsa in 100gr, 500gr, and 1000gr.",
+      eyebrow: "COFFEE STOREFRONT",
+      title: "Kopi Rakyat Catalog",
+      subtitle:
+        "Available in 100gr, 500gr, and 1000gr bags with Whole Bean, Coarse, Medium, and Fine grind options.",
+      filterAll: "All",
+      showingProductsPrefix: "Showing",
+      showingProductsSuffix: "products",
+      startingFrom: "From",
+      emptyFilterTitle: "No coffee matches this filter yet.",
+      emptyFilterDescription:
+        "Try selecting another coffee category or reset the filter to view the full catalog.",
+      resetFilterCta: "Reset Filter",
+      emptyCatalogTitle: "The coffee catalog is currently being updated.",
+      emptyCatalogDescription:
+        "Please check back shortly for our latest freshly roasted coffee releases.",
+      backHomeCta: "Back to Home",
+    },
+    productDetail: {
+      breadcrumbHome: "Home",
+      breadcrumbCatalog: "Catalog",
+      originLabel: "Origin",
+      roastLabel: "Roast Level",
+      tastingNotesLabel: "Tasting Notes",
+      sizeLabel: "Pack Size",
+      grindLabel: "Grind Option",
+      grindHelperText:
+        "Grind selection serves as your ordering reference on the marketplace and does not change the price.",
+      buyOnShopee: "Buy on Shopee",
+      shopeeUnavailable: "Shopee link not available yet",
+      buyOnTokopedia: "Buy on Tokopedia",
+      descriptionHeading: "About This Coffee",
+      notFoundTitle: "Product not found",
+      notFoundDescription:
+        "The coffee you are looking for may no longer be active or the link has changed.",
+      backToCatalogCta: "Back to Catalog",
+    },
+    about: {
+      metaTitle: "About Us",
+      metaDescription:
+        "The story of Kopi Rakyat — Cafe & Roastery in Malang since 2013 roasting selected Dampit coffee.",
+      eyebrow: "ABOUT KOPI RAKYAT",
+      heading: "Roasting Dampit Coffee in Malang Since 2013",
+      lead:
+        "Kopi Rakyat began in Malang as a Cafe & Roastery dedicated to honest, freshly roasted whole-bean and ground coffee.",
+      storyParagraphs: [
+        "Rooted in our close ties to the coffee-growing slopes of Dampit in Malang Regency, Kopi Rakyat started roasting in 2013 with a straightforward goal: to deliver dependable, freshly roasted coffee that brews cleanly at home and performs consistently behind a cafe bar.",
+        "Every release—from bold Dampit Robusta and clean-cup Arabica to dense Peaberry (Lanang) and aromatic Excelsa—is offered in 100gr, 500gr, and 1000gr bags, prepared as whole beans or ground fresh to match your brew method.",
+      ],
+      imageAlt:
+        "Coffee farmer inspecting coffee beans drying on raised drying beds inside a highland drying house",
+      imageCaption:
+        "Careful bean selection and drying lay the foundation before every roast batch in Malang.",
+      craftEyebrow: "ROASTING CRAFT & PRINCIPLES",
+      craftHeading: "Three Pillars Behind Every Bag",
+      craftIntro:
+        "From sourcing beans to presenting clear product specifications, we keep every step straightforward and transparent.",
+      pillars: [
+        {
+          number: "01",
+          title: "Selected Bean Origins",
+          description:
+            "Focused on Dampit Robusta, Arabica, Lanang, and Excelsa selected for clean chocolate, nutty, spice, and bright fruit notes.",
+        },
+        {
+          number: "02",
+          title: "Grind Matched to Your Brew",
+          description:
+            "Prepared in four options—Whole Bean (Biji Utuh), Coarse (Kasar), Medium (Sedang), and Fine (Halus)—for home brewers and coffee shops alike.",
+        },
+        {
+          number: "03",
+          title: "Transparency & Convenience",
+          description:
+            "Pack sizes, roast levels, and prices are laid out clearly on this storefront, while checkout stays protected on our official marketplace stores.",
+        },
+      ],
+      closingEyebrow: "MALANG CAFE & ROASTERY — SINCE 2013",
+      closingHeading: "Find the Right Coffee for Your Daily Brew",
+      closingDescription:
+        "Explore our full range of whole-bean and freshly ground coffees in 100gr, 500gr, and 1000gr packs. For direct inquiries, reach us via the Email or WhatsApp icons in the footer.",
+      closingCta: "Explore Coffee Catalog",
+    },
+    policy: {
+      eyebrow: "INFORMATION & POLICIES",
+      navAriaLabel: "Policy pages navigation",
+      tabs: {
+        overview: "Policy Overview",
+        refund: "Refund Policy",
+        shipping: "Shipping Policy",
+      },
+      footerContactHint:
+        "Have additional questions about a product or order? Reach us through the Email or WhatsApp icons under Contact in the footer.",
+      overview: {
+        metaTitle: "Policy Overview",
+        metaDescription:
+          "Overview of Kopi Rakyat's official storefront catalog and marketplace-protected checkout.",
+        title: "Kopi Rakyat Policy Overview",
+        subtitle:
+          "How our official storefront catalog works alongside protected marketplace checkout, returns, and shipping.",
+        sections: [
+          {
+            title: "Role of This Official Storefront",
+            paragraphs: [
+              "This website serves as Kopi Rakyat's official product catalog so you can browse bean origins, roast levels, tasting notes, pack weights (100gr, 500gr, 1000gr), grind options (Whole Bean, Coarse, Medium, Fine), and official pricing from our Malang roastery.",
+              "We do not run on-site cart checkout, payment processing, or live courier calculators here so that every purchase remains simple and buyer-protected.",
+            ],
+          },
+          {
+            title: "Checkout Through Official Marketplace Stores",
+            paragraphs: [
+              "Each purchase button on our product detail pages directs you straight to Kopi Rakyat's official Shopee store (and Tokopedia when listed for that product).",
+            ],
+            bullets: [
+              "Payments, shipping vouchers, and escrow buyer protection are handled directly by the official marketplace.",
+              "You can confirm your chosen pack weight and grind note directly on the marketplace checkout page before placing an order.",
+              "Parcel tracking and order claims follow the official workflows inside the marketplace app.",
+            ],
+          },
+        ],
+        quickLinksHeading: "Explore Detailed Policies",
+        refundCard: {
+          title: "Refund & Complaint Policy",
+          description:
+            "Eligible damage or mismatch cases, required unboxing video proof, and Shopee's official resolution process.",
+          cta: "Read Refund Policy",
+        },
+        shippingCard: {
+          title: "Shipping & Packaging Policy",
+          description:
+            "Order processing cut-off times, freshly roasted & ground packaging standards, marketplace couriers, and tracking.",
+          cta: "Read Shipping Policy",
+        },
+      },
+      refund: {
+        metaTitle: "Refund Policy",
+        metaDescription:
+          "Return eligibility, unboxing evidence requirements, and official marketplace refund resolution for Kopi Rakyat orders.",
+        title: "Refund & Complaint Policy",
+        subtitle:
+          "Every bag is inspected before dispatch. Here is how we handle packaging damage or order discrepancies if an issue occurs.",
+        sections: [
+          {
+            title: "Eligible Return & Complaint Cases",
+            paragraphs: [
+              "A return or refund claim is eligible when the parcel you receive falls under any of the following issues:",
+            ],
+            bullets: [
+              "The coffee pouch arrives torn, leaking, or heavily damaged during transit.",
+              "The pack weight delivered (100gr, 500gr, or 1000gr) does not match your paid order.",
+              "The grind option (Whole Bean, Coarse, Medium, or Fine) or coffee variant shipped differs from your marketplace order details.",
+            ],
+          },
+          {
+            title: "Required Unboxing Evidence",
+            paragraphs: [
+              "To speed up verification with our packing team and the marketplace, please provide the following evidence with your claim:",
+            ],
+            bullets: [
+              "One continuous, unedited unboxing video starting from the sealed parcel before opening until the product label and contents are clearly visible.",
+              "Clear photos of the shipping label and any damaged or mismatched items.",
+              "Submission made within the marketplace return guarantee window before the order is marked complete.",
+            ],
+          },
+          {
+            title: "Resolution via Shopee & Official Marketplaces",
+            paragraphs: [
+              "All return and refund requests are processed through Shopee's official Resolution Center (or Tokopedia if purchased on Tokopedia).",
+              "This website does not host an automated refund ticket form. Submitting your request inside the marketplace app ensures full escrow protection.",
+            ],
+          },
+          {
+            title: "Non-Returnable Cases",
+            paragraphs: [
+              "Because coffee is a freshly roasted food product often ground to order, returns do not apply to:",
+            ],
+            bullets: [
+              "Personal taste preference when the variant, weight, and grind level match the confirmed order.",
+              "Incorrect weight or grind selection entered by the buyer during checkout.",
+              "Opened bags submitted without continuous unboxing video proof showing the issue upon arrival.",
+            ],
+          },
+        ],
+      },
+      shipping: {
+        metaTitle: "Shipping Policy",
+        metaDescription:
+          "Order processing schedule, freshly roasted coffee packaging, marketplace couriers, and shipment tracking for Kopi Rakyat.",
+        title: "Shipping & Packaging Policy",
+        subtitle:
+          "Orders are packed at our Malang roastery in sealed pouches to protect aroma and freshness throughout delivery.",
+        sections: [
+          {
+            title: "Order Processing Cut-Off",
+            paragraphs: [
+              "Paid orders confirmed on our official marketplace store before 14:00 WIB on working days are queued for same-day packing and courier handover.",
+              "Orders placed after the cut-off time, on Sundays, or on public holidays are processed on the next operating day.",
+            ],
+          },
+          {
+            title: "Freshly Roasted & Ground Packaging",
+            paragraphs: [
+              "Every 100gr, 500gr, and 1000gr pack is sealed in a food-grade coffee bag designed to preserve aroma.",
+            ],
+            bullets: [
+              "Ground coffee orders (Coarse, Medium, or Fine) are ground fresh right before sealing according to your order note.",
+              "Parcels receive protective outer wrapping to minimize crushing or tearing during intercity transit.",
+            ],
+          },
+          {
+            title: "Courier Selection & Shipping Rates",
+            paragraphs: [
+              "Available courier services (regular, economy, or cargo for bulk orders) and shipping rates are selected and calculated directly at Shopee or Tokopedia checkout.",
+              "This storefront does not include an on-site shipping calculator so that rates always reflect live courier pricing and your marketplace shipping vouchers.",
+            ],
+          },
+          {
+            title: "Shipment Tracking",
+            paragraphs: [
+              "Tracking numbers appear automatically in your marketplace app once the courier scans the parcel. Follow live delivery milestones directly under My Orders on Shopee or Tokopedia.",
+            ],
+          },
+        ],
+      },
+    },
+    reviews: {
+      metaTitle: "Customer Reviews",
+      metaDescription:
+        "Curated customer testimonials from Kopi Rakyat Malang buyers on Shopee, WhatsApp, and Google.",
+      eyebrow: "CURATED REVIEWS",
+      title: "Customer Reviews",
+      subtitle:
+        "Curated testimonials from verified Kopi Rakyat buyers on Shopee, WhatsApp, and Google.",
+      totalReviewsLabel: "curated reviews",
+      averageRatingLabel: "average rating",
+      ratingAriaPrefix: "Rated",
+      ratingAriaOutOf: "out of 5",
+      ctaHeading: "Ready to brew Kopi Rakyat at home?",
+      ctaDescription:
+        "Explore our freshly roasted whole-bean and ground coffees from Malang.",
+      ctaButton: "Explore Catalog",
+      emptyTitle: "No reviews are published yet.",
+      emptyDescription:
+        "While we curate new customer reviews, feel free to explore our roasted coffee catalog.",
+      emptyCta: "Explore Coffee Catalog",
+    },
+  },
+};
+
+export function getDictionary(locale: Locale): Dictionary {
+  return DICTIONARIES[locale];
+}

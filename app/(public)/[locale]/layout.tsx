@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { StorefrontMotionProvider } from "@/components/storefront/motion-primitives";
 import { PublicFooter } from "@/components/storefront/public-footer";
 import { PublicNavbar } from "@/components/storefront/public-navbar";
 import {
@@ -73,15 +74,17 @@ export default async function PublicLocaleLayout({
         {dict.accessibility.skipToContent}
       </a>
 
-      <Suspense fallback={<NavbarFallback />}>
-        <PublicNavbar locale={locale} nav={dict.nav} />
-      </Suspense>
+      <StorefrontMotionProvider>
+        <Suspense fallback={<NavbarFallback />}>
+          <PublicNavbar locale={locale} nav={dict.nav} />
+        </Suspense>
 
-      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
-        {children}
-      </main>
+        <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+          {children}
+        </main>
 
-      <PublicFooter locale={locale} nav={dict.nav} footer={dict.footer} />
+        <PublicFooter locale={locale} nav={dict.nav} footer={dict.footer} />
+      </StorefrontMotionProvider>
     </div>
   );
 }

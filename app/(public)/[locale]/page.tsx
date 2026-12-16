@@ -11,8 +11,25 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sprout,
-  Star,
 } from "lucide-react";
+import {
+  HeroShowcase,
+  type HeroShowcaseLabels,
+  type HeroShowcaseSlide,
+} from "@/components/storefront/hero-showcase";
+import {
+  AnimatedStarRating,
+  EditorialCurtainFrame,
+  EditorialReveal,
+  JourneyFlowGrid,
+  JourneyStageCard,
+  LatestDropGrid,
+  LatestDropItem,
+  PillarStaggerGrid,
+  PillarStaggerItem,
+  TestimonialRevealCard,
+  TestimonialsStaggerGrid,
+} from "@/components/storefront/motion-primitives";
 import { ProductCard } from "@/components/storefront/product-card";
 import {
   DEFAULT_LOCALE,
@@ -22,12 +39,64 @@ import {
   type Dictionary,
   type Locale,
 } from "@/lib/i18n";
-import { getFeaturedProducts } from "@/lib/queries/products";
+import {
+  getActiveCatalogProducts,
+  getFeaturedProducts,
+  type PublicProductCard,
+} from "@/lib/queries/products";
 import { getPublishedTestimonials } from "@/lib/queries/testimonials";
 
 interface LandingPageProps {
   params: Promise<{ locale: string }>;
 }
+
+const HERO_PRODUCT_ASSETS = [
+  {
+    slug: "robusta-premium-dampit",
+    tabLabel: "Robusta Premium",
+    fallbackName: "Robusta Premium Dampit",
+    fallbackRoast: "Medium Dark Roast",
+    fallbackNotes: "Dark Chocolate, Roasted Nut, Caramel",
+    desktopSrc: "/images/hero-products/robusta-premium-dampit-desktop.png",
+    mobileSrc: "/images/hero-products/robusta-premium-dampit-mobile.png",
+  },
+  {
+    slug: "robusta-dampit-fine",
+    tabLabel: "Robusta Fine",
+    fallbackName: "Robusta Dampit Fine",
+    fallbackRoast: "Dark Roast",
+    fallbackNotes: "Cocoa, Bold Spice, Brown Sugar",
+    desktopSrc: "/images/hero-products/robusta-dampit-fine-desktop.png",
+    mobileSrc: "/images/hero-products/robusta-dampit-fine-mobile.png",
+  },
+  {
+    slug: "arabica-dampit",
+    tabLabel: "Arabica Dampit",
+    fallbackName: "Arabica Dampit",
+    fallbackRoast: "Medium Roast",
+    fallbackNotes: "Citrus, Palm Sugar, Floral",
+    desktopSrc: "/images/hero-products/arabica-dampit-desktop.png",
+    mobileSrc: "/images/hero-products/arabica-dampit-mobile.png",
+  },
+  {
+    slug: "robusta-lanang",
+    tabLabel: "Robusta Lanang",
+    fallbackName: "Robusta Lanang",
+    fallbackRoast: "Medium Dark Roast",
+    fallbackNotes: "Toasted Almond, Molasses, Earthy",
+    desktopSrc: "/images/hero-products/robusta-lanang-desktop.png",
+    mobileSrc: "/images/hero-products/robusta-lanang-mobile.png",
+  },
+  {
+    slug: "robusta-exselsa",
+    tabLabel: "Robusta Exselsa",
+    fallbackName: "Robusta Exselsa",
+    fallbackRoast: "Medium Roast",
+    fallbackNotes: "Jackfruit, Roasted Cocoa, Sweet Spice",
+    desktopSrc: "/images/hero-products/robusta-exselsa-desktop.png",
+    mobileSrc: "/images/hero-products/robusta-exselsa-mobile.png",
+  },
+] as const;
 
 const SPECIAL_PILLAR_ICONS = [
   Sprout,
@@ -54,6 +123,68 @@ const HANDS_ROLE_META = [
   },
 ] as const;
 
+function buildHeroSlides(
+  locale: Locale,
+  heroCopy: Dictionary["landing"]["hero"],
+  activeProducts: PublicProductCard[],
+): HeroShowcaseSlide[] {
+  const activeBySlug = new Map(
+    activeProducts.map((product) => [product.slug, product]),
+  );
+
+  const collectionSlide: HeroShowcaseSlide = {
+    id: "collection",
+    kind: "collection",
+    tabLabel: heroCopy.collectionTab,
+    title: heroCopy.title,
+    subtitle: heroCopy.subtitle,
+    ctaLabel: heroCopy.cta,
+    ctaHref: localePath(locale, "katalog"),
+    desktopSrc: "/images/hero-products/hero-desktop.png",
+    mobileSrc: "/images/hero-products/hero-mobile.png",
+    alt: heroCopy.imageAlt,
+  };
+
+  const productSlides: HeroShowcaseSlide[] = HERO_PRODUCT_ASSETS.map((item) => {
+    const liveProduct = activeBySlug.get(item.slug);
+    const title = liveProduct?.name ?? item.fallbackName;
+    const roast = liveProduct?.roastLevel ?? item.fallbackRoast;
+    const notes = liveProduct?.notes ?? item.fallbackNotes;
+    const ctaHref = liveProduct
+      ? localePath(locale, `produk/${liveProduct.slug}`)
+      : localePath(locale, "katalog");
+    const ctaLabel = liveProduct ? heroCopy.productCta : heroCopy.cta;
+
+    return {
+      id: item.slug,
+      kind: "product",
+      tabLabel: item.tabLabel,
+      title,
+      subtitle: `${roast} · ${notes}`,
+      ctaLabel,
+      ctaHref,
+      desktopSrc: item.desktopSrc,
+      mobileSrc: item.mobileSrc,
+      alt: `${heroCopy.productImageAltPrefix} ${title} Kopi Rakyat`,
+    };
+  });
+
+  return [collectionSlide, ...productSlides];
+}
+
+function getHeroLabels(
+  heroCopy: Dictionary["landing"]["hero"],
+): HeroShowcaseLabels {
+  return {
+    showcaseAriaLabel: heroCopy.showcaseAriaLabel,
+    variantListAriaLabel: heroCopy.variantListAriaLabel,
+    prevSlideAriaLabel: heroCopy.prevSlideAriaLabel,
+    nextSlideAriaLabel: heroCopy.nextSlideAriaLabel,
+    pauseAriaLabel: heroCopy.pauseAriaLabel,
+    playAriaLabel: heroCopy.playAriaLabel,
+  };
+}
+
 export async function generateMetadata({
   params,
 }: LandingPageProps): Promise<Metadata> {
@@ -67,6 +198,20 @@ export async function generateMetadata({
     },
     description: dict.landing.metaDescription,
   };
+}
+
+async function HeroShowcaseSection({
+  locale,
+  heroCopy,
+}: {
+  locale: Locale;
+  heroCopy: Dictionary["landing"]["hero"];
+}) {
+  await connection();
+  const activeProducts = await getActiveCatalogProducts();
+  const slides = buildHeroSlides(locale, heroCopy, activeProducts);
+
+  return <HeroShowcase slides={slides} labels={getHeroLabels(heroCopy)} />;
 }
 
 function LatestDropSkeleton() {
@@ -127,45 +272,46 @@ async function LatestDropSection({
       className="bg-base py-14 sm:py-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-xl text-center">
+        <EditorialReveal className="mx-auto max-w-xl text-center">
           <h2
             id="latest-drop-heading"
-            className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
+            className="text-balance text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
           >
             {copy.heading}
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-base">
+          <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
             {copy.subtitle}
           </p>
-        </div>
+        </EditorialReveal>
 
-        <div
+        <LatestDropGrid
           className={`mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 ${desktopColsClass}`}
         >
           {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              locale={locale}
-              startingFromLabel={startingFromLabel}
-              imageSizes={imageSizes}
-            />
+            <LatestDropItem key={product.id} className="h-full">
+              <ProductCard
+                product={product}
+                locale={locale}
+                startingFromLabel={startingFromLabel}
+                imageSizes={imageSizes}
+              />
+            </LatestDropItem>
           ))}
-        </div>
+        </LatestDropGrid>
 
-        <div className="mt-10 flex justify-center">
+        <EditorialReveal delay={0.12} className="mt-10 flex justify-center">
           <Link
             href={localePath(locale, "katalog")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+            className="group inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base"
           >
             <span>{copy.viewAllCta}</span>
             <ArrowRight
-              className="size-4 shrink-0"
+              className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
               strokeWidth={1.75}
               aria-hidden="true"
             />
           </Link>
-        </div>
+        </EditorialReveal>
       </div>
     </section>
   );
@@ -193,63 +339,45 @@ async function TestimonialsPreviewSection({
       className="border-t border-surface-border bg-surface-muted/60 py-14 sm:py-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <EditorialReveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
-              {previewCopy.eyebrow}
-            </p>
             <h2
               id="testimonials-preview-heading"
-              className="mt-2 text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
+              className="text-balance text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
             >
               {previewCopy.heading}
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-copy-muted sm:text-base">
+            <p className="mt-2.5 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
               {previewCopy.subtitle}
             </p>
           </div>
 
           <Link
             href={localePath(locale, "review")}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg text-sm font-semibold text-brand transition-colors duration-150 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="group inline-flex shrink-0 items-center gap-1.5 rounded-lg text-sm font-semibold text-brand transition-colors duration-150 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             <span>{previewCopy.viewAllCta}</span>
             <ArrowRight
-              className="size-4 shrink-0"
+              className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
               strokeWidth={1.75}
               aria-hidden="true"
             />
           </Link>
-        </div>
+        </EditorialReveal>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {items.map((item) => (
-            <article
+        <TestimonialsStaggerGrid className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+          {items.map((item, cardIndex) => (
+            <TestimonialRevealCard
               key={item.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-surface-border bg-surface p-6"
+              className="flex flex-col justify-between gap-4 rounded-2xl border border-surface-border bg-surface p-6 transition-[border-color,box-shadow] duration-200 ease-out hover:border-brand/40 hover:shadow-[0_10px_24px_-16px_color-mix(in_srgb,var(--color-copy-primary)_18%,transparent)]"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
-                  <div
-                    className="flex items-center gap-0.5"
-                    aria-label={`${reviewsCopy.ratingAriaPrefix} ${item.rating} ${reviewsCopy.ratingAriaOutOf}`}
-                  >
-                    {Array.from({ length: 5 }).map((_, starIndex) => {
-                      const filled = starIndex < item.rating;
-                      return (
-                        <Star
-                          key={starIndex}
-                          className={
-                            filled
-                              ? "size-4 fill-accent text-accent"
-                              : "size-4 text-surface-border"
-                          }
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                      );
-                    })}
-                  </div>
+                  <AnimatedStarRating
+                    rating={item.rating}
+                    cardIndex={cardIndex}
+                    ariaLabel={`${reviewsCopy.ratingAriaPrefix} ${item.rating} ${reviewsCopy.ratingAriaOutOf}`}
+                  />
 
                   <span className="rounded-lg bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-copy-muted">
                     {item.source}
@@ -275,9 +403,9 @@ async function TestimonialsPreviewSection({
                   </Link>
                 ) : null}
               </div>
-            </article>
+            </TestimonialRevealCard>
           ))}
-        </div>
+        </TestimonialsStaggerGrid>
       </div>
     </section>
   );
@@ -292,57 +420,19 @@ export default async function LandingPage({ params }: LandingPageProps) {
 
   const dict = getDictionary(locale);
   const { landing } = dict;
+  const fallbackHeroSlides = buildHeroSlides(locale, landing.hero, []);
+  const heroLabels = getHeroLabels(landing.hero);
 
   return (
     <div>
-      {/* Section 1: Full-Bleed Art-Directed Hero Banner */}
-      <section className="relative w-full overflow-hidden bg-copy-primary min-h-[580px] sm:min-h-[640px] md:aspect-[16/9] md:min-h-[560px] md:max-h-[780px]">
-        <Image
-          src="/images/hero-desktop.png"
-          alt={landing.hero.imageAlt}
-          fill
-          priority
-          sizes="100vw"
-          className="hidden object-cover object-bottom md:block"
-        />
-        <Image
-          src="/images/hero-mobile.png"
-          alt={landing.hero.imageAlt}
-          fill
-          priority
-          sizes="100vw"
-          className="block object-cover object-bottom md:hidden"
-        />
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b from-copy-primary/50 via-copy-primary/20 to-transparent"
-        />
-
-        <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 pt-10 pb-[54%] text-center sm:px-6 sm:pt-14 sm:pb-[46%] md:pb-[32%] lg:pt-16 lg:pb-[28%]">
-          <h1 className="text-3xl font-bold tracking-[-0.02em] text-brand-foreground sm:text-4xl lg:text-5xl lg:leading-[1.12]">
-            {landing.hero.title}
-          </h1>
-
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-brand-foreground/85 sm:text-base">
-            {landing.hero.subtitle}
-          </p>
-
-          <div className="mt-7">
-            <Link
-              href={localePath(locale, "katalog")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-base px-6 py-3 text-sm font-semibold text-copy-primary transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-copy-primary"
-            >
-              <span>{landing.hero.cta}</span>
-              <ArrowRight
-                className="size-4 shrink-0"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* Section 1: Full-Bleed Art-Directed Hero Showcase + Roast Bar */}
+      <Suspense
+        fallback={
+          <HeroShowcase slides={fallbackHeroSlides} labels={heroLabels} />
+        }
+      >
+        <HeroShowcaseSection locale={locale} heroCopy={landing.hero} />
+      </Suspense>
 
       {/* Section 2: Latest Drop */}
       <Suspense fallback={<LatestDropSkeleton />}>
@@ -361,7 +451,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
             <div className="lg:col-span-5">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border border-surface-border bg-surface lg:aspect-[4/5]">
+              <EditorialCurtainFrame className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border border-surface-border bg-surface lg:aspect-[4/5]">
                 <Image
                   src="/images/pexels-1500mcoffee-30658823.jpg"
                   alt={landing.special.imageAlt}
@@ -369,58 +459,60 @@ export default async function LandingPage({ params }: LandingPageProps) {
                   sizes="(min-width: 1024px) 40vw, 100vw"
                   className="object-cover object-center"
                 />
-              </div>
+              </EditorialCurtainFrame>
             </div>
 
             <div className="lg:col-span-7">
-              <h2
-                id="special-heading"
-                className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
-              >
-                {landing.special.heading}
-              </h2>
+              <EditorialReveal>
+                <h2
+                  id="special-heading"
+                  className="text-balance text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
+                >
+                  {landing.special.heading}
+                </h2>
 
-              <p className="mt-3 max-w-prose text-sm leading-relaxed text-copy-muted sm:text-base">
-                {landing.special.intro}
-              </p>
+                <p className="mt-3 max-w-prose text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
+                  {landing.special.intro}
+                </p>
+              </EditorialReveal>
 
-              <div className="mt-8 grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2">
+              <PillarStaggerGrid className="mt-8 grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2">
                 {landing.special.pillars.map((pillar, index) => {
                   const Icon = SPECIAL_PILLAR_ICONS[index] ?? Sprout;
 
                   return (
-                    <div key={pillar.title}>
-                      <span className="inline-flex size-11 items-center justify-center rounded-full border border-surface-border bg-surface text-brand">
+                    <PillarStaggerItem key={pillar.title} className="group">
+                      <span className="inline-flex size-11 items-center justify-center rounded-full border border-surface-border bg-surface text-brand transition-colors duration-200 ease-out group-hover:border-accent/60 group-hover:bg-accent-dim">
                         <Icon
                           className="size-5"
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
                       </span>
-                      <h3 className="mt-3 text-base font-semibold text-copy-primary">
+                      <h3 className="mt-3 text-[1rem] font-semibold text-copy-primary">
                         {pillar.title}
                       </h3>
                       <p className="mt-1.5 text-sm leading-relaxed text-copy-muted">
                         {pillar.description}
                       </p>
-                    </div>
+                    </PillarStaggerItem>
                   );
                 })}
-              </div>
+              </PillarStaggerGrid>
 
-              <div className="mt-8">
+              <EditorialReveal delay={0.14} className="mt-8">
                 <Link
                   href={localePath(locale, "about-us")}
-                  className="inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-brand transition-colors duration-150 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="group inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-brand transition-colors duration-150 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   <span>{landing.special.readStoryCta}</span>
                   <ArrowRight
-                    className="size-4 shrink-0"
+                    className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
                 </Link>
-              </div>
+              </EditorialReveal>
             </div>
           </div>
         </div>
@@ -432,31 +524,32 @@ export default async function LandingPage({ params }: LandingPageProps) {
         className="bg-base py-14 sm:py-16 lg:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
+          <EditorialReveal className="mx-auto max-w-2xl text-center">
             <h2
               id="hands-heading"
-              className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
+              className="text-balance text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
             >
               {landing.hands.heading}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-base">
+            <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
               {landing.hands.subtitle}
             </p>
-          </div>
+          </EditorialReveal>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
+          <JourneyFlowGrid className="relative z-10 grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
             {landing.hands.roles.map((role, index) => {
               const meta = HANDS_ROLE_META[index] ?? HANDS_ROLE_META[0];
               const Icon = meta.icon;
 
               return (
-                <article
+                <JourneyStageCard
                   key={role.title}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface"
+                  stageIndex={index}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-[0_10px_24px_-16px_color-mix(in_srgb,var(--color-copy-primary)_18%,transparent)]"
                 >
                   <div className="flex items-center justify-between border-b border-surface-border bg-surface-muted/70 px-6 py-5">
                     <div className="flex items-center gap-3">
-                      <span className="inline-flex size-11 items-center justify-center rounded-full border border-surface-border bg-surface text-brand">
+                      <span className="inline-flex size-11 items-center justify-center rounded-full border border-surface-border bg-surface text-brand transition-colors duration-200 ease-out group-hover:border-accent/55 group-hover:bg-accent-dim">
                         <Icon
                           className="size-5"
                           strokeWidth={1.75}
@@ -468,7 +561,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
                       </span>
                     </div>
 
-                    <span className="font-mono text-xs font-semibold tracking-[0.08em] text-copy-muted tabular-nums">
+                    <span className="font-mono text-xs font-semibold tracking-[0.08em] text-copy-muted tabular-nums transition-colors duration-200 ease-out group-hover:text-accent">
                       {meta.number}
                     </span>
                   </div>
@@ -481,10 +574,10 @@ export default async function LandingPage({ params }: LandingPageProps) {
                       {role.description}
                     </p>
                   </div>
-                </article>
+                </JourneyStageCard>
               );
             })}
-          </div>
+          </JourneyFlowGrid>
         </div>
       </section>
 

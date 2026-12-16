@@ -36,7 +36,7 @@ export function ProductCard({
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface transition-colors duration-200 ease-out hover:border-brand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-brand/50 hover:shadow-[0_12px_28px_-16px_color-mix(in_srgb,var(--color-copy-primary)_22%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-surface-muted">
         {primaryImage ? (
@@ -46,7 +46,7 @@ export function ProductCard({
             fill
             sizes={imageSizes}
             unoptimized={!isNextOptimizedImageUrl(primaryImage.url)}
-            className="object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.03]"
+            className="object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.04]"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-copy-muted/60">
@@ -65,7 +65,7 @@ export function ProductCard({
           </span>
         </div>
 
-        <h3 className="mt-2.5 line-clamp-2 text-base font-semibold leading-snug text-copy-primary transition-colors duration-150 group-hover:text-brand">
+        <h3 className="mt-2.5 line-clamp-2 text-[1rem] font-semibold leading-snug text-copy-primary transition-colors duration-150 group-hover:text-brand">
           {product.name}
         </h3>
 

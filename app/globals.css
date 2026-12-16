@@ -102,9 +102,31 @@
 
   html {
     @apply font-sans;
+    scrollbar-color: var(--color-surface-border) var(--color-base);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
     @apply bg-base text-copy-primary font-sans;
+    caret-color: var(--color-brand);
   }
+
+  ::selection {
+    background-color: var(--color-accent-dim);
+    color: var(--color-copy-primary);
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

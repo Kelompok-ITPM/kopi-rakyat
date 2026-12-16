@@ -95,6 +95,15 @@ export interface Dictionary {
       subtitle: string;
       cta: string;
       imageAlt: string;
+      collectionTab: string;
+      productCta: string;
+      showcaseAriaLabel: string;
+      variantListAriaLabel: string;
+      prevSlideAriaLabel: string;
+      nextSlideAriaLabel: string;
+      pauseAriaLabel: string;
+      playAriaLabel: string;
+      productImageAltPrefix: string;
     };
     latestDrop: {
       heading: string;
@@ -316,6 +325,15 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         cta: "Jelajahi Katalog",
         imageAlt:
           "Koleksi lima kemasan kopi sangrai Kopi Rakyat Malang dengan latar studio gelap",
+        collectionTab: "Semua Koleksi",
+        productCta: "Lihat Produk",
+        showcaseAriaLabel: "Etalase varian kopi Kopi Rakyat",
+        variantListAriaLabel: "Pilih tampilan varian kopi",
+        prevSlideAriaLabel: "Varian sebelumnya",
+        nextSlideAriaLabel: "Varian berikutnya",
+        pauseAriaLabel: "Jeda pergantian otomatis",
+        playAriaLabel: "Putar pergantian otomatis",
+        productImageAltPrefix: "Kemasan kopi sangrai",
       },
       latestDrop: {
         heading: "Rilisan Terbaru",
@@ -710,6 +728,15 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         cta: "Explore Catalog",
         imageAlt:
           "Five Kopi Rakyat roasted coffee bags photographed against a dark studio backdrop",
+        collectionTab: "All Collection",
+        productCta: "View Product",
+        showcaseAriaLabel: "Kopi Rakyat coffee lineup showcase",
+        variantListAriaLabel: "Select coffee variant preview",
+        prevSlideAriaLabel: "Previous coffee variant",
+        nextSlideAriaLabel: "Next coffee variant",
+        pauseAriaLabel: "Pause automatic showcase",
+        playAriaLabel: "Resume automatic showcase",
+        productImageAltPrefix: "Roasted coffee bag of",
       },
       latestDrop: {
         heading: "Latest Drop",

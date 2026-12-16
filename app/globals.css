@@ -130,3 +130,63 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Landing Page Testimonial Opposing Vertical Marquee */
+@keyframes kr-marquee-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes kr-marquee-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.kr-marquee-mask {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 13%,
+    #000 87%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 13%,
+    #000 87%,
+    transparent 100%
+  );
+}
+
+.kr-marquee-track-up {
+  animation: kr-marquee-up var(--marquee-duration, 34s) linear infinite;
+  will-change: transform;
+}
+
+.kr-marquee-track-down {
+  animation: kr-marquee-down var(--marquee-duration, 36s) linear infinite;
+  will-change: transform;
+}
+
+.kr-marquee-column:hover .kr-marquee-track,
+.kr-marquee-column:focus-within .kr-marquee-track,
+.kr-marquee-stage[data-paused="true"] .kr-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-marquee-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}

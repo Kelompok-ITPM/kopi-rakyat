@@ -17,8 +17,8 @@ import {
   type HeroShowcaseLabels,
   type HeroShowcaseSlide,
 } from "@/components/storefront/hero-showcase";
+import { LandingTestimonialsWall } from "@/components/storefront/landing-testimonials-wall";
 import {
-  AnimatedStarRating,
   EditorialCurtainFrame,
   EditorialReveal,
   JourneyFlowGrid,
@@ -27,8 +27,6 @@ import {
   LatestDropItem,
   PillarStaggerGrid,
   PillarStaggerItem,
-  TestimonialRevealCard,
-  TestimonialsStaggerGrid,
 } from "@/components/storefront/motion-primitives";
 import { ProductCard } from "@/components/storefront/product-card";
 import {
@@ -327,87 +325,31 @@ async function TestimonialsPreviewSection({
   reviewsCopy: Dictionary["reviews"];
 }) {
   await connection();
-  const { items } = await getPublishedTestimonials(3);
+  const { items } = await getPublishedTestimonials();
 
   if (items.length === 0) {
     return null;
   }
 
   return (
-    <section
-      aria-labelledby="testimonials-preview-heading"
-      className="border-t border-surface-border bg-surface-muted/60 py-14 sm:py-16 lg:py-20"
-    >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <EditorialReveal className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-xl">
-            <h2
-              id="testimonials-preview-heading"
-              className="text-balance text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl"
-            >
-              {previewCopy.heading}
-            </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
-              {previewCopy.subtitle}
-            </p>
-          </div>
-
-          <Link
-            href={localePath(locale, "review")}
-            className="group inline-flex shrink-0 items-center gap-1.5 rounded-lg text-sm font-semibold text-brand transition-colors duration-150 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            <span>{previewCopy.viewAllCta}</span>
-            <ArrowRight
-              className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </Link>
-        </EditorialReveal>
-
-        <TestimonialsStaggerGrid className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {items.map((item, cardIndex) => (
-            <TestimonialRevealCard
-              key={item.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-surface-border bg-surface p-6 transition-[border-color,box-shadow] duration-200 ease-out hover:border-brand/40 hover:shadow-[0_10px_24px_-16px_color-mix(in_srgb,var(--color-copy-primary)_18%,transparent)]"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <AnimatedStarRating
-                    rating={item.rating}
-                    cardIndex={cardIndex}
-                    ariaLabel={`${reviewsCopy.ratingAriaPrefix} ${item.rating} ${reviewsCopy.ratingAriaOutOf}`}
-                  />
-
-                  <span className="rounded-lg bg-surface-muted px-2.5 py-0.5 text-xs font-medium text-copy-muted">
-                    {item.source}
-                  </span>
-                </div>
-
-                <p className="text-sm leading-relaxed text-copy-primary">
-                  &ldquo;{item.content}&rdquo;
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border/70 pt-3">
-                <p className="text-sm font-semibold text-copy-primary">
-                  {item.authorName}
-                </p>
-
-                {item.product ? (
-                  <Link
-                    href={localePath(locale, `produk/${item.product.slug}`)}
-                    className="inline-flex max-w-full items-center truncate rounded-lg bg-accent-dim px-2.5 py-1 text-xs font-medium text-brand transition-colors duration-150 hover:bg-brand hover:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  >
-                    {item.product.name}
-                  </Link>
-                ) : null}
-              </div>
-            </TestimonialRevealCard>
-          ))}
-        </TestimonialsStaggerGrid>
-      </div>
-    </section>
+    <LandingTestimonialsWall
+      items={items.map((item) => ({
+        id: item.id,
+        authorName: item.authorName,
+        rating: item.rating,
+        content: item.content,
+      }))}
+      reviewPageHref={localePath(locale, "review")}
+      copy={{
+        pillBadge: previewCopy.pillBadge,
+        heading: previewCopy.heading,
+        subtitle: previewCopy.subtitle,
+        viewAllCta: previewCopy.viewAllCta,
+        marqueeAriaLabel: previewCopy.marqueeAriaLabel,
+        ratingAriaPrefix: reviewsCopy.ratingAriaPrefix,
+        ratingAriaOutOf: reviewsCopy.ratingAriaOutOf,
+      }}
+    />
   );
 }
 

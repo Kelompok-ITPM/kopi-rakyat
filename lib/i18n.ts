@@ -130,9 +130,11 @@ export interface Dictionary {
     };
     testimonialsPreview: {
       eyebrow: string;
+      pillBadge: string;
       heading: string;
       subtitle: string;
       viewAllCta: string;
+      marqueeAriaLabel: string;
     };
   };
   catalog: {
@@ -243,6 +245,13 @@ export interface Dictionary {
     averageRatingLabel: string;
     ratingAriaPrefix: string;
     ratingAriaOutOf: string;
+    filterAll: string;
+    filterAriaLabel: string;
+    sourceViaPrefix: string;
+    sourceLabels: Record<"Shopee" | "WhatsApp" | "Google" | "Lainnya", string>;
+    emptyFilterTitle: string;
+    emptyFilterDescription: string;
+    resetFilterCta: string;
     ctaHeading: string;
     ctaDescription: string;
     ctaButton: string;
@@ -398,10 +407,12 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       testimonialsPreview: {
         eyebrow: "ULASAN TERKURASI",
+        pillBadge: "Testimoni",
         heading: "Kata Penikmat Kopi Rakyat",
         subtitle:
-          "Ulasan terkurasi dari pembeli Kopi Rakyat di Shopee, WhatsApp, dan Google.",
+          "Dipercaya penikmat kopi rumahan, peracik, hingga kedai kopi dari ulasan terkurasi di Shopee, WhatsApp, dan Google.",
         viewAllCta: "Lihat Semua Testimoni",
+        marqueeAriaLabel: "Dinding ulasan pelanggan Kopi Rakyat",
       },
     },
     catalog: {
@@ -644,6 +655,19 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       averageRatingLabel: "rata-rata rating",
       ratingAriaPrefix: "Rating",
       ratingAriaOutOf: "dari 5",
+      filterAll: "Semua",
+      filterAriaLabel: "Filter testimoni berdasarkan sumber ulasan",
+      sourceViaPrefix: "Via",
+      sourceLabels: {
+        Shopee: "Shopee",
+        WhatsApp: "WhatsApp",
+        Google: "Google",
+        Lainnya: "Lainnya",
+      },
+      emptyFilterTitle: "Belum ada ulasan dari sumber ini.",
+      emptyFilterDescription:
+        "Pilih sumber ulasan lain atau tampilkan semua testimoni pelanggan Kopi Rakyat.",
+      resetFilterCta: "Tampilkan Semua Ulasan",
       ctaHeading: "Ingin mencoba seduhan Kopi Rakyat?",
       ctaDescription:
         "Jelajahi seluruh pilihan biji utuh dan bubuk sangrai segar dari Malang.",
@@ -799,10 +823,12 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       testimonialsPreview: {
         eyebrow: "CURATED REVIEWS",
-        heading: "What Coffee Drinkers Say",
+        pillBadge: "Testimonials",
+        heading: "What Our Customers Say",
         subtitle:
-          "Curated reviews from verified Kopi Rakyat buyers on Shopee, WhatsApp, and Google.",
+          "Loved by home brewers, daily coffee drinkers, and cafe owners across Shopee, WhatsApp, and Google.",
         viewAllCta: "View All Reviews",
+        marqueeAriaLabel: "Kopi Rakyat customer testimonials wall",
       },
     },
     catalog: {
@@ -1045,6 +1071,19 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       averageRatingLabel: "average rating",
       ratingAriaPrefix: "Rated",
       ratingAriaOutOf: "out of 5",
+      filterAll: "All",
+      filterAriaLabel: "Filter customer reviews by source",
+      sourceViaPrefix: "Via",
+      sourceLabels: {
+        Shopee: "Shopee",
+        WhatsApp: "WhatsApp",
+        Google: "Google",
+        Lainnya: "Other",
+      },
+      emptyFilterTitle: "No reviews from this source yet.",
+      emptyFilterDescription:
+        "Try another review source or reset the filter to read all Kopi Rakyat testimonials.",
+      resetFilterCta: "Show All Reviews",
       ctaHeading: "Ready to brew Kopi Rakyat at home?",
       ctaDescription:
         "Explore our freshly roasted whole-bean and ground coffees from Malang.",

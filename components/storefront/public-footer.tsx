@@ -34,10 +34,10 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
 
   return (
     <footer className="border-t border-surface-border bg-surface-muted text-copy-primary">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-14">
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="w-full px-4 py-12 sm:px-6 lg:px-10 lg:py-14 xl:px-12">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:flex lg:items-start lg:justify-between lg:gap-12">
           {/* Column 1: Brand Identity */}
-          <div className="space-y-3">
+          <div className="space-y-3 lg:max-w-[260px] xl:max-w-xs">
             <Link
               href={localePath(locale)}
               aria-label={nav.logoAriaLabel}
@@ -60,7 +60,7 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
           </div>
 
           {/* Column 2: Explore */}
-          <div className="space-y-3">
+          <div className="space-y-3 lg:shrink-0">
             <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-copy-primary">
               {footer.columns.explore}
             </h2>
@@ -79,14 +79,11 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
           </div>
 
           {/* Column 3: Information & Policies */}
-          <div className="space-y-3">
+          <div className="space-y-3 lg:shrink-0">
             <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-copy-primary">
               {footer.columns.information}
             </h2>
-            <p className="text-xs leading-relaxed text-copy-muted">
-              {footer.informationNote}
-            </p>
-            <ul className="space-y-2.5 pt-1">
+            <ul className="space-y-2.5">
               {policyLinks.map((link) => (
                 <li key={link.href}>
                   <Link
@@ -101,7 +98,7 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
           </div>
 
           {/* Column 4: Contact, Location & Hours */}
-          <div className="space-y-4">
+          <div className="space-y-4 lg:max-w-[260px] xl:max-w-xs">
             <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-copy-primary">
               {footer.columns.contact}
             </h2>

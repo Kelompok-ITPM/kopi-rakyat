@@ -71,7 +71,6 @@ export interface Dictionary {
       information: string;
       contact: string;
     };
-    informationNote: string;
     policyLinks: {
       overview: string;
       refund: string;
@@ -297,8 +296,6 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         information: "Informasi",
         contact: "Kontak",
       },
-      informationNote:
-        "Panduan etalase resmi, pembelian melalui marketplace, pengembalian, dan pengiriman.",
       policyLinks: {
         overview: "Ringkasan Kebijakan",
         refund: "Kebijakan Pengembalian",
@@ -700,8 +697,6 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         information: "Information",
         contact: "Contact",
       },
-      informationNote:
-        "Official catalog guidance, marketplace checkout, returns, and shipping notes.",
       policyLinks: {
         overview: "Policy Overview",
         refund: "Refund Policy",

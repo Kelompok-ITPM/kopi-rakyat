@@ -169,9 +169,9 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-surface-border bg-base/95 backdrop-blur-sm">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
         {/* Desktop 3-Zone Header (>= 768px) */}
-        <div className="hidden h-16 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4">
+        <div className="hidden h-20 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4">
           <div className="flex items-center justify-self-start">
             <Link
               href={homeHref}
@@ -184,7 +184,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 width={185}
                 height={108}
                 priority
-                className="h-9 w-auto object-contain"
+                className="h-12 w-auto object-contain lg:h-14"
               />
             </Link>
           </div>
@@ -310,7 +310,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 width={185}
                 height={108}
                 priority
-                className="h-8 w-auto object-contain"
+                className="h-10 w-auto object-contain"
               />
             </Link>
           </div>

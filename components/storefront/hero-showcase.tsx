@@ -289,15 +289,12 @@ export function HeroShowcase({ slides, labels }: HeroShowcaseProps) {
     return null;
   }
 
-  const formattedIndex = String(safeIndex + 1).padStart(2, "0");
-  const formattedTotal = String(slideCount).padStart(2, "0");
-
   return (
     <section
       ref={sectionRef}
       aria-roledescription="carousel"
       aria-label={labels.showcaseAriaLabel}
-      className="relative w-full bg-copy-primary"
+      className="relative flex w-full flex-col justify-between overflow-hidden bg-copy-primary min-h-[680px] shadow-[0_24px_50px_-24px_color-mix(in_srgb,var(--color-copy-primary)_46%,transparent)] sm:min-h-[720px] md:min-h-[calc(100svh-5rem)] md:max-h-[960px]"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onFocusCapture={() => setIsFocused(true)}
@@ -306,179 +303,176 @@ export function HeroShowcase({ slides, labels }: HeroShowcaseProps) {
           setIsFocused(false);
         }
       }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
     >
-      {/* Full-Bleed Art-Directed Studio Stage */}
+      {/* Full-Bleed Art-Directed Studio Stage Covering Entire Hero + Floating Controls */}
+      <AnimatePresence mode="sync" initial={false}>
+        <motion.div
+          key={activeSlide.id}
+          className="absolute inset-0 will-change-transform"
+          initial={{ opacity: 0, scale: 1.032 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 1.01 }}
+          transition={{
+            opacity: {
+              duration: 0.65,
+              ease: ROASTERY_EASE,
+            },
+            scale: {
+              duration: 0.72,
+              ease: ROASTERY_EASE,
+            },
+          }}
+        >
+          <ArtDirectedHeroPicture
+            slide={activeSlide}
+            isPrimary={safeIndex === 0}
+          />
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Subtle Top Scrim for WCAG AA+ Readability Over Upper Negative Space */}
       <div
-        className="relative w-full overflow-hidden bg-copy-primary min-h-[580px] sm:min-h-[640px] md:aspect-[16/9] md:min-h-[560px] md:max-h-[780px]"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-1/2 bg-gradient-to-b from-copy-primary/65 via-copy-primary/25 to-transparent"
+      />
+
+      {/* Subtle Bottom Vignette Scrim Grounding the In-Hero Floating Controls */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-48 bg-gradient-to-t from-copy-primary/85 via-copy-primary/40 to-transparent"
+      />
+
+      {/* Upper-Center Dynamic Headline, Subtitle & Single Primary CTA */}
+      <div
+        aria-live="polite"
+        className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-8 text-center sm:px-6 sm:pt-10 lg:pt-11"
       >
-        {/* Studio Lighting Crossfade & Settle Layer */}
-        <AnimatePresence mode="sync" initial={false}>
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeSlide.id}
-            className="absolute inset-0 will-change-transform"
-            initial={{ opacity: 0, scale: 1.032 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.01 }}
+            className="flex min-h-[136px] w-full flex-col items-center justify-start sm:min-h-[144px]"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
             transition={{
-              opacity: {
-                duration: 0.65,
-                ease: ROASTERY_EASE,
-              },
-              scale: {
-                duration: 0.72,
-                ease: ROASTERY_EASE,
-              },
+              duration: 0.28,
+              ease: ROASTERY_EASE,
             }}
           >
-            <ArtDirectedHeroPicture
-              slide={activeSlide}
-              isPrimary={safeIndex === 0}
-            />
+            <div className="overflow-hidden">
+              <h1 className="text-balance text-2xl font-bold tracking-[-0.025em] text-brand-foreground sm:text-3xl lg:text-[2.5rem] lg:leading-[1.12]">
+                {activeSlide.title}
+              </h1>
+            </div>
+
+            <div className="mt-2.5 overflow-hidden">
+              <p className="max-w-2xl text-sm leading-relaxed text-brand-foreground/85 sm:text-[0.95rem]">
+                {activeSlide.subtitle}
+              </p>
+            </div>
+
+            <div className="mt-4">
+              <Link
+                href={activeSlide.ctaHref}
+                className="group inline-flex items-center justify-center gap-2 rounded-full bg-base px-6 py-2.5 text-sm font-semibold text-copy-primary shadow-[0_10px_24px_-12px_color-mix(in_srgb,var(--color-copy-primary)_65%,transparent)] transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-copy-primary"
+              >
+                <span>{activeSlide.ctaLabel}</span>
+                <ArrowRight
+                  className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
           </motion.div>
         </AnimatePresence>
-
-        {/* Subtle Top Scrim for WCAG AA+ Readability Over Upper Negative Space */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-3/5 bg-gradient-to-b from-copy-primary/60 via-copy-primary/25 to-transparent"
-        />
-
-        {/* Upper-Center Dynamic Headline, Subtitle & Single Primary CTA */}
-        <div
-          aria-live="polite"
-          className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 pt-10 pb-[54%] text-center sm:px-6 sm:pt-14 sm:pb-[46%] md:pb-[32%] lg:pt-16 lg:pb-[28%]"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeSlide.id}
-              className="flex min-h-[176px] w-full flex-col items-center justify-start sm:min-h-[188px]"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{
-                duration: 0.28,
-                ease: ROASTERY_EASE,
-              }}
-            >
-              <div className="overflow-hidden">
-                <h1 className="text-balance text-3xl font-bold tracking-[-0.02em] text-brand-foreground sm:text-4xl lg:text-5xl lg:leading-[1.12]">
-                  {activeSlide.title}
-                </h1>
-              </div>
-
-              <div className="mt-4 overflow-hidden">
-                <p className="max-w-xl text-sm leading-relaxed text-brand-foreground/85 sm:text-[1rem]">
-                  {activeSlide.subtitle}
-                </p>
-              </div>
-
-              <div className="mt-7">
-                <Link
-                  href={activeSlide.ctaHref}
-                  className="group inline-flex items-center justify-center gap-2 rounded-xl bg-base px-6 py-3 text-sm font-semibold text-copy-primary transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-copy-primary"
-                >
-                  <span>{activeSlide.ctaLabel}</span>
-                  <ArrowRight
-                    className="size-4 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-1"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                </Link>
-              </div>
-            </motion.div>
-          </AnimatePresence>
-        </div>
       </div>
 
-      {/* Docked Roast Bar: 6 Variant Pills + Copper Progress Line + Accessible Controls */}
-      <div className="border-t border-brand-foreground/12 bg-copy-primary text-brand-foreground">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <div
-            ref={tablistRef}
-            role="tablist"
-            aria-label={labels.variantListAriaLabel}
-            className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 sm:gap-1.5"
-          >
-            {slides.map((slide, index) => {
-              const isActive = index === safeIndex;
+      {/* In-Hero Stacked Floating Controls: Row 1 Variant Capsule + Row 2 Slide/Stop Capsule */}
+      <div className="relative z-10 w-full px-4 pt-6 pb-4 sm:px-6 sm:pb-5 lg:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-2.5">
+          {/* Row 1: Floating Hero Banner Variant Buttons */}
+          <div className="max-w-full rounded-full border border-surface-border/90 bg-surface/95 p-1.5 shadow-[0_18px_38px_-14px_color-mix(in_srgb,var(--color-copy-primary)_65%,transparent),0_6px_16px_-8px_color-mix(in_srgb,var(--color-copy-primary)_40%,transparent)] backdrop-blur-md">
+            <div
+              ref={tablistRef}
+              role="tablist"
+              aria-label={labels.variantListAriaLabel}
+              className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto sm:gap-1.5"
+            >
+              {slides.map((slide, index) => {
+                const isActive = index === safeIndex;
 
-              return (
-                <button
-                  key={slide.id}
-                  ref={(node) => {
-                    tabRefs.current[index] = node;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => goToSlide(index)}
-                  onKeyDown={(event) => handleTabKeyDown(event, index)}
-                  className={`relative shrink-0 cursor-pointer overflow-hidden rounded-xl px-3 py-2 text-xs font-medium tracking-[0.01em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground sm:px-3.5 sm:text-[13px] ${
-                    isActive
-                      ? "text-brand-foreground"
-                      : "text-brand-foreground/65 hover:text-brand-foreground/90"
-                  }`}
-                >
-                  {isActive ? (
-                    <motion.span
-                      layoutId="hero-roast-bar-pill"
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-xl border border-brand-foreground/20 bg-brand-foreground/10"
-                      transition={{
-                        duration: 0.34,
-                        ease: ROASTERY_EASE,
-                      }}
-                    />
-                  ) : null}
+                return (
+                  <button
+                    key={slide.id}
+                    ref={(node) => {
+                      tabRefs.current[index] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => goToSlide(index)}
+                    onKeyDown={(event) => handleTabKeyDown(event, index)}
+                    className={`relative shrink-0 cursor-pointer overflow-hidden rounded-full px-3.5 py-2 text-xs font-semibold tracking-[0.01em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:px-4 sm:text-[13px] ${
+                      isActive
+                        ? "text-brand-foreground"
+                        : "text-copy-muted hover:text-copy-primary"
+                    }`}
+                  >
+                    {isActive ? (
+                      <motion.span
+                        layoutId="hero-roast-bar-pill"
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-brand"
+                        transition={{
+                          duration: prefersReduced ? 0.01 : 0.32,
+                          ease: ROASTERY_EASE,
+                        }}
+                      />
+                    ) : null}
 
-                  <span className="relative z-10 whitespace-nowrap">
-                    {slide.tabLabel}
-                  </span>
-
-                  {/* Thin Copper Auto-Rotate Progress Track */}
-                  {isActive ? (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-2.5 bottom-0.5 z-10 h-[2px] overflow-hidden rounded-full bg-brand-foreground/15"
-                    >
-                      {isAutoPlaying ? (
-                        <motion.span
-                          key={`progress-${safeIndex}-${cycleKey}`}
-                          className="block h-full w-full origin-left bg-accent"
-                          initial={{ scaleX: 0 }}
-                          animate={{ scaleX: 1 }}
-                          transition={{
-                            duration: AUTO_ROTATE_MS / 1000,
-                            ease: "linear",
-                          }}
-                        />
-                      ) : (
-                        <span className="block h-full w-full bg-accent/80" />
-                      )}
+                    <span className="relative z-10 whitespace-nowrap">
+                      {slide.tabLabel}
                     </span>
-                  ) : null}
-                </button>
-              );
-            })}
+
+                    {/* Thin Copper Auto-Rotate Progress Track */}
+                    {isActive ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-4 bottom-1 z-10 h-[2px] overflow-hidden rounded-full bg-brand-foreground/20"
+                      >
+                        {isAutoPlaying ? (
+                          <motion.span
+                            key={`progress-${safeIndex}-${cycleKey}`}
+                            className="block h-full w-full origin-left bg-accent-dim"
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: 1 }}
+                            transition={{
+                              duration: AUTO_ROTATE_MS / 1000,
+                              ease: "linear",
+                            }}
+                          />
+                        ) : (
+                          <span className="block h-full w-full bg-accent-dim/85" />
+                        )}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Right Utility Controls: Index Counter + Prev / Pause-Play / Next */}
-          <div className="flex shrink-0 items-center gap-1.5 border-l border-brand-foreground/12 pl-3">
-            <span
-              aria-hidden="true"
-              className="mr-1.5 hidden font-mono text-xs text-brand-foreground/65 tabular-nums lg:inline"
-            >
-              {formattedIndex} / {formattedTotal}
-            </span>
-
+          {/* Row 2: Floating Prev / Stop-Play / Next Capsule */}
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-surface-border/90 bg-surface/95 p-1.5 shadow-[0_14px_30px_-12px_color-mix(in_srgb,var(--color-copy-primary)_60%,transparent),0_6px_14px_-8px_color-mix(in_srgb,var(--color-copy-primary)_35%,transparent)] backdrop-blur-md">
             <button
               type="button"
               onClick={handlePrev}
               aria-label={labels.prevSlideAriaLabel}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-brand-foreground/15 text-brand-foreground/80 transition-colors duration-150 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground"
+              className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-copy-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-copy-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               <ChevronLeft
                 className="size-4"
@@ -497,28 +491,52 @@ export function HeroShowcase({ slides, labels }: HeroShowcaseProps) {
                 userPaused ? labels.playAriaLabel : labels.pauseAriaLabel
               }
               aria-pressed={userPaused}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-brand-foreground/15 text-brand-foreground/80 transition-colors duration-150 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground motion-reduce:hidden"
+              className={`inline-flex size-9 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface motion-reduce:hidden ${
+                userPaused
+                  ? "bg-brand text-brand-foreground hover:bg-brand-hover"
+                  : "bg-surface-muted text-brand hover:bg-accent-dim hover:text-brand-hover"
+              }`}
             >
-              {userPaused ? (
-                <Play
-                  className="size-3.5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              ) : (
-                <Pause
-                  className="size-3.5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              )}
+              <AnimatePresence mode="wait" initial={false}>
+                {userPaused ? (
+                  <motion.span
+                    key="play"
+                    initial={prefersReduced ? false : { opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReduced ? undefined : { opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.14, ease: ROASTERY_EASE }}
+                    className="inline-flex"
+                  >
+                    <Play
+                      className="size-3.5 translate-x-[0.5px]"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="pause"
+                    initial={prefersReduced ? false : { opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReduced ? undefined : { opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.14, ease: ROASTERY_EASE }}
+                    className="inline-flex"
+                  >
+                    <Pause
+                      className="size-3.5"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </button>
 
             <button
               type="button"
               onClick={handleNext}
               aria-label={labels.nextSlideAriaLabel}
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-brand-foreground/15 text-brand-foreground/80 transition-colors duration-150 hover:border-brand-foreground/30 hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-foreground"
+              className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-copy-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-muted hover:text-copy-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               <ChevronRight
                 className="size-4"

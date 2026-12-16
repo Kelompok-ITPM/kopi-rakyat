@@ -1,5 +1,8 @@
 import "dotenv/config";
+import { readdir } from "node:fs/promises";
+import path from "node:path";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { v2 as cloudinary } from "cloudinary";
 import { z } from "zod";
 import {
   CoffeeSize,
@@ -25,7 +28,25 @@ const seedEnvSchema = z.object({
   SEED_ADMIN_PASSWORD: z
     .string()
     .min(8, "SEED_ADMIN_PASSWORD wajib diisi (minimal 8 karakter)."),
+  CLOUDINARY_CLOUD_NAME: z
+    .string()
+    .trim()
+    .min(1, "CLOUDINARY_CLOUD_NAME wajib diisi di .env untuk upload gambar seed."),
+  CLOUDINARY_API_KEY: z
+    .string()
+    .trim()
+    .min(1, "CLOUDINARY_API_KEY wajib diisi di .env untuk upload gambar seed."),
+  CLOUDINARY_API_SECRET: z
+    .string()
+    .trim()
+    .min(1, "CLOUDINARY_API_SECRET wajib diisi di .env untuk upload gambar seed."),
 });
+
+const SHARED_GALLERY_FILES = new Set([
+  "1000124051.avif",
+  "1000124055.avif",
+  "1000124056.avif",
+]);
 
 interface SeedProductInput {
   slug: string;
@@ -41,6 +62,7 @@ interface SeedProductInput {
   isFeatured: boolean;
   isActive: boolean;
   prices: Record<CoffeeSize, number>;
+  assetFolder: string;
   imageAlt: string;
 }
 
@@ -64,6 +86,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
       [CoffeeSize.G500]: 95000,
       [CoffeeSize.G1000]: 175000,
     },
+    assetFolder: "product_1",
     imageAlt: "Kemasan kopi sangrai Robusta Premium Dampit Kopi Rakyat",
   },
   {
@@ -85,6 +108,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
       [CoffeeSize.G500]: 85000,
       [CoffeeSize.G1000]: 155000,
     },
+    assetFolder: "product_2",
     imageAlt: "Kemasan kopi sangrai Robusta Dampit Fine Kopi Rakyat",
   },
   {
@@ -106,6 +130,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
       [CoffeeSize.G500]: 135000,
       [CoffeeSize.G1000]: 250000,
     },
+    assetFolder: "product_3",
     imageAlt: "Kemasan kopi sangrai Arabica Dampit Kopi Rakyat",
   },
   {
@@ -127,6 +152,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
       [CoffeeSize.G500]: 120000,
       [CoffeeSize.G1000]: 225000,
     },
+    assetFolder: "product_4",
     imageAlt: "Kemasan kopi sangrai Robusta Lanang Kopi Rakyat",
   },
   {
@@ -148,6 +174,7 @@ const SEED_PRODUCTS: SeedProductInput[] = [
       [CoffeeSize.G500]: 115000,
       [CoffeeSize.G1000]: 210000,
     },
+    assetFolder: "product_5",
     imageAlt: "Kemasan kopi sangrai Robusta Exselsa Kopi Rakyat",
   },
 ];
@@ -191,8 +218,107 @@ const SEED_TESTIMONIALS = [
   },
 ] as const;
 
+async function resolveProductGallery(
+  prisma: PrismaClient,
+  productId: string,
+  item: SeedProductInput,
+): Promise<
+  Array<{
+    productId: string;
+    url: string;
+    publicId: string;
+    altText: string;
+    sortOrder: number;
+    isPrimary: boolean;
+  }>
+> {
+  const assetDir = path.resolve(process.cwd(), "..", "assets", item.assetFolder);
+  const entries = await readdir(assetDir, { withFileTypes: true });
+  const avifFiles = entries
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".avif"))
+    .map((entry) => entry.name)
+    .sort((a, b) => {
+      const aShared = SHARED_GALLERY_FILES.has(a);
+      const bShared = SHARED_GALLERY_FILES.has(b);
+      if (aShared !== bShared) {
+        return aShared ? 1 : -1;
+      }
+      return a.localeCompare(b);
+    });
+
+  if (avifFiles.length === 0) {
+    throw new Error(`Tidak ada file gambar .avif di ${assetDir}`);
+  }
+
+  const existingImages = await prisma.productImage.findMany({
+    where: {
+      productId,
+      publicId: { not: null },
+    },
+    select: {
+      url: true,
+      publicId: true,
+    },
+  });
+
+  const existingByPublicId = new Map<string, string>(
+    existingImages
+      .filter((img): img is { url: string; publicId: string } =>
+        Boolean(img.publicId),
+      )
+      .map((img) => [img.publicId, img.url]),
+  );
+
+  const gallery: Array<{
+    productId: string;
+    url: string;
+    publicId: string;
+    altText: string;
+    sortOrder: number;
+    isPrimary: boolean;
+  }> = [];
+
+  for (const [index, filename] of avifFiles.entries()) {
+    const stem = path.basename(filename, path.extname(filename));
+    const publicId = `kopi-rakyat/products/${item.slug}/${stem}`;
+    let url = existingByPublicId.get(publicId);
+
+    if (!url) {
+      const uploaded = await cloudinary.uploader.upload(
+        path.join(assetDir, filename),
+        {
+          public_id: publicId,
+          overwrite: false,
+          resource_type: "image",
+          timeout: 30000,
+        },
+      );
+      url = uploaded.secure_url;
+    }
+
+    gallery.push({
+      productId,
+      url,
+      publicId,
+      altText:
+        index === 0 ? item.imageAlt : `${item.imageAlt} (${index + 1})`,
+      sortOrder: index,
+      isPrimary: index === 0,
+    });
+  }
+
+  return gallery;
+}
+
 async function main() {
   const env = seedEnvSchema.parse(process.env);
+  cloudinary.config({
+    cloud_name: env.CLOUDINARY_CLOUD_NAME,
+    api_key: env.CLOUDINARY_API_KEY,
+    api_secret: env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+
   const adapter = new PrismaMariaDb(env.DATABASE_URL);
   const prisma = new PrismaClient({ adapter });
 
@@ -254,22 +380,16 @@ async function main() {
         });
       }
 
-      const existingImages = await prisma.productImage.count({
-        where: { productId: product.id },
-      });
+      const gallery = await resolveProductGallery(prisma, product.id, item);
 
-      if (existingImages === 0) {
-        await prisma.productImage.create({
-          data: {
-            productId: product.id,
-            url: "/images/pexels-1500mcoffee-30658823.jpg",
-            publicId: null,
-            altText: item.imageAlt,
-            sortOrder: 0,
-            isPrimary: true,
-          },
+      await prisma.$transaction(async (tx) => {
+        await tx.productImage.deleteMany({
+          where: { productId: product.id },
         });
-      }
+        await tx.productImage.createMany({
+          data: gallery,
+        });
+      });
     }
 
     for (const review of SEED_TESTIMONIALS) {

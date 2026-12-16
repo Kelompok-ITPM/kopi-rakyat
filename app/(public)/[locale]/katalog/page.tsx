@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, Coffee } from "lucide-react";
 import { CatalogGrid } from "@/components/storefront/catalog-grid";
+import { EditorialReveal } from "@/components/storefront/motion-primitives";
 import {
   DEFAULT_LOCALE,
   getDictionary,
@@ -53,13 +54,21 @@ function CatalogGridSkeleton() {
             key={index}
             className="overflow-hidden rounded-2xl border border-surface-border bg-surface"
           >
-            <div className="aspect-[4/5] w-full animate-pulse bg-surface-muted" />
+            <div className="aspect-square w-full animate-pulse bg-surface-muted" />
             <div className="space-y-3 p-5">
-              <div className="h-4 w-28 animate-pulse rounded bg-surface-muted" />
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-20 animate-pulse rounded-full bg-surface-muted" />
+                <div className="h-4 w-24 animate-pulse rounded bg-surface-muted" />
+              </div>
               <div className="h-5 w-3/4 animate-pulse rounded bg-surface-muted" />
-              <div className="h-4 w-full animate-pulse rounded bg-surface-muted" />
-              <div className="pt-3">
-                <div className="h-5 w-32 animate-pulse rounded bg-surface-muted" />
+              <div className="h-3.5 w-1/2 animate-pulse rounded bg-surface-muted" />
+              <div className="flex gap-1.5">
+                <div className="h-5 w-20 animate-pulse rounded-full bg-surface-muted" />
+                <div className="h-5 w-16 animate-pulse rounded-full bg-surface-muted" />
+              </div>
+              <div className="flex items-center justify-between pt-3">
+                <div className="h-6 w-28 animate-pulse rounded bg-surface-muted" />
+                <div className="size-9 animate-pulse rounded-full bg-surface-muted" />
               </div>
             </div>
           </div>
@@ -124,17 +133,14 @@ export default async function CatalogPage({ params }: CatalogPageProps) {
   return (
     <section className="bg-base py-12 sm:py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <header className="max-w-2xl pb-8 sm:pb-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
-            {catalog.eyebrow}
-          </p>
-          <h1 className="mt-2.5 text-3xl font-bold tracking-[-0.02em] text-copy-primary sm:text-4xl">
+        <EditorialReveal className="max-w-2xl pb-8 sm:pb-10">
+          <h1 className="text-3xl font-bold tracking-[-0.025em] text-copy-primary sm:text-4xl">
             {catalog.title}
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-base">
+          <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
             {catalog.subtitle}
           </p>
-        </header>
+        </EditorialReveal>
 
         <Suspense fallback={<CatalogGridSkeleton />}>
           <CatalogContent locale={locale} copy={catalog} />

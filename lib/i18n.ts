@@ -180,6 +180,26 @@ export interface Dictionary {
     storyParagraphs: readonly string[];
     imageAlt: string;
     imageCaption: string;
+    journey: {
+      heading: string;
+      subtitle: string;
+      yearNavAriaLabel: string;
+      milestones: readonly {
+        id: string;
+        year: string;
+        phase: string;
+        title: string;
+        description: string;
+        icon:
+          | "flame"
+          | "sprout"
+          | "sparkles"
+          | "sliders"
+          | "bag"
+          | "package"
+          | "coffee";
+      }[];
+    };
     craftEyebrow: string;
     craftHeading: string;
     craftIntro: string;
@@ -471,6 +491,77 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         "Petani kopi memeriksa biji kopi yang sedang dikeringkan di para-para rumah pengering",
       imageCaption:
         "Pemilihan dan pengeringan biji kopi yang terjaga menjadi fondasi rasa sebelum proses sangrai di Malang.",
+      journey: {
+        heading: "Perjalanan Kopi Rakyat dari Masa ke Masa",
+        subtitle:
+          "Jejak langkah sangrai kami dari ruang kecil di Malang sejak 2013 hingga etalase digital resmi hari ini.",
+        yearNavAriaLabel: "Navigasi tahun perjalanan Kopi Rakyat",
+        milestones: [
+          {
+            id: "2013",
+            year: "2013",
+            phase: "Fondasi · Malang",
+            title: "Awal Sangrai di Malang",
+            description:
+              "Dimulai dari kedai sederhana dan mesin sangrai skala kecil di Malang untuk memperkenalkan kopi Dampit segar kepada penikmat lokal.",
+            icon: "flame",
+          },
+          {
+            id: "2015",
+            year: "2015",
+            phase: "Hulu · Dampit",
+            title: "Kemitraan Petani Lereng Dampit",
+            description:
+              "Membangun hubungan langsung bersama mitra petani di lereng Dampit guna menjaga seleksi petik merah dan pengeringan biji Robusta serta Arabica.",
+            icon: "sprout",
+          },
+          {
+            id: "2017",
+            year: "2017",
+            phase: "Racikan · Profil",
+            title: "Standarisasi Profil Roast & Varian",
+            description:
+              "Menetapkan kurva sangrai konsisten Medium, Medium Dark, dan Dark sekaligus memperkenalkan karakter khas Robusta Lanang serta Excelsa.",
+            icon: "sparkles",
+          },
+          {
+            id: "2019",
+            year: "2019",
+            phase: "Seduhan · Gilingan",
+            title: "Pilihan Gilingan Sesuai Seduhan",
+            description:
+              "Menghadirkan empat opsi gilingan segar—Biji Utuh, Kasar, Sedang, dan Halus—agar praktis untuk tubruk, pour-over, maupun mesin espresso.",
+            icon: "sliders",
+          },
+          {
+            id: "2021",
+            year: "2021",
+            phase: "Jangkauan · Nasional",
+            title: "Ekspansi ke Marketplace Resmi",
+            description:
+              "Membuka toko resmi Kopi Rakyat di Shopee untuk melayani pengiriman kopi sangrai segar antarkota dalam ukuran 100gr, 500gr, dan 1000gr.",
+            icon: "bag",
+          },
+          {
+            id: "2023",
+            year: "2023",
+            phase: "Kualitas · Kemasan",
+            title: "Kemasan Bersegel & Pasokan Kedai",
+            description:
+              "Menyempurnakan standar kemasan food-grade bersegel rapat guna menjaga aroma dan mendukung kebutuhan rutin seduhan rumahan maupun kedai kopi.",
+            icon: "package",
+          },
+          {
+            id: "2025-2026",
+            year: "2025–2026",
+            phase: "Hari Ini · Digital",
+            title: "Etalase Digital Resmi Kopi Rakyat",
+            description:
+              "Menghadirkan katalog web resmi dwibahasa yang menyajikan detail asal biji, catatan rasa, transparansi harga ukuran, dan ulasan terkurasi.",
+            icon: "coffee",
+          },
+        ],
+      },
       craftEyebrow: "KEAHLIAN & PRINSIP SANGRAI",
       craftHeading: "Tiga Pilar di Balik Setiap Kemasan",
       craftIntro:
@@ -887,6 +978,77 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         "Coffee farmer inspecting coffee beans drying on raised drying beds inside a highland drying house",
       imageCaption:
         "Careful bean selection and drying lay the foundation before every roast batch in Malang.",
+      journey: {
+        heading: "The Kopi Rakyat Journey Over Time",
+        subtitle:
+          "Tracing our roasting milestones from a modest Malang roastery in 2013 to our official digital storefront today.",
+        yearNavAriaLabel: "Jump to a Kopi Rakyat milestone year",
+        milestones: [
+          {
+            id: "2013",
+            year: "2013",
+            phase: "Foundation · Malang",
+            title: "First Small-Batch Roasts in Malang",
+            description:
+              "Started as a neighborhood cafe and small-batch roastery in Malang dedicated to serving freshly roasted Dampit coffee to local drinkers.",
+            icon: "flame",
+          },
+          {
+            id: "2015",
+            year: "2015",
+            phase: "Origin · Dampit",
+            title: "Direct Dampit Grower Partnerships",
+            description:
+              "Built lasting relationships with partner growers on the Dampit slopes to ensure selective ripe cherry harvesting and clean drying.",
+            icon: "sprout",
+          },
+          {
+            id: "2017",
+            year: "2017",
+            phase: "Roast · Lineup",
+            title: "Standardized Roast Curves & Varieties",
+            description:
+              "Refined repeatable Medium, Medium Dark, and Dark roast profiles while expanding our signature lineup with Peaberry Lanang and Excelsa.",
+            icon: "sparkles",
+          },
+          {
+            id: "2019",
+            year: "2019",
+            phase: "Brew · Grind",
+            title: "Fresh Grinding Matched to Every Brew",
+            description:
+              "Introduced four freshly ground options—Whole Bean, Coarse, Medium, and Fine—tailored for tubruk, pour-over, and espresso bars.",
+            icon: "sliders",
+          },
+          {
+            id: "2021",
+            year: "2021",
+            phase: "Reach · Nationwide",
+            title: "Official Marketplace Store Expansion",
+            description:
+              "Launched our official Shopee storefront to deliver freshly roasted 100gr, 500gr, and 1000gr coffee bags across Indonesia.",
+            icon: "bag",
+          },
+          {
+            id: "2023",
+            year: "2023",
+            phase: "Craft · Packaging",
+            title: "Sealed Packaging & Cafe Supply",
+            description:
+              "Upgraded to tightly sealed food-grade coffee pouches to lock in aroma for both daily home brewers and independent coffee shops.",
+            icon: "package",
+          },
+          {
+            id: "2025-2026",
+            year: "2025–2026",
+            phase: "Today · Digital",
+            title: "Official Kopi Rakyat Digital Storefront",
+            description:
+              "Launched our bilingual web catalog offering transparent pack pricing, origin & tasting specs, and curated buyer reviews in one place.",
+            icon: "coffee",
+          },
+        ],
+      },
       craftEyebrow: "ROASTING CRAFT & PRINCIPLES",
       craftHeading: "Three Pillars Behind Every Bag",
       craftIntro:

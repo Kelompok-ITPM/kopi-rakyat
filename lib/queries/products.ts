@@ -40,6 +40,7 @@ export interface PublicProductCard {
   notes: string;
   isFeatured: boolean;
   startingPrice: number | null;
+  availableSizes: CoffeeSizeLabel[];
   primaryImage: PublicProductImage | null;
 }
 
@@ -70,7 +71,7 @@ const publicCardSelect = {
   isFeatured: true,
   sizes: {
     where: { isAvailable: true },
-    select: { price: true },
+    select: { size: true, price: true },
   },
   images: {
     orderBy: [{ isPrimary: "desc" as const }, { sortOrder: "asc" as const }],
@@ -94,9 +95,11 @@ function mapProductCard(row: {
   roastLevel: string;
   notes: string;
   isFeatured: boolean;
-  sizes: Array<{ price: number }>;
+  sizes: Array<{ size: CoffeeSize; price: number }>;
   images: PublicProductImage[];
 }): PublicProductCard {
+  const sortedSizes = sortSizesByOrder(row.sizes);
+
   return {
     id: row.id,
     slug: row.slug,
@@ -106,7 +109,8 @@ function mapProductCard(row: {
     roastLevel: row.roastLevel,
     notes: row.notes,
     isFeatured: row.isFeatured,
-    startingPrice: computeStartingPrice(row.sizes),
+    startingPrice: computeStartingPrice(sortedSizes),
+    availableSizes: sortedSizes.map((item) => item.label),
     primaryImage: row.images[0] ?? null,
   };
 }
@@ -246,6 +250,7 @@ export async function getPublicProductBySlug(
     tokopediaUrl: row.tokopediaUrl,
     isFeatured: row.isFeatured,
     startingPrice: computeStartingPrice(sortedSizes),
+    availableSizes: sortedSizes.map((item) => item.label),
     primaryImage: row.images[0] ?? null,
     images: row.images,
     sizes: sortedSizes,

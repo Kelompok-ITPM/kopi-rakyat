@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Sprout,
 } from "lucide-react";
+import { BrandJourneyGraph } from "@/components/storefront/brand-journey-graph";
 import {
   DEFAULT_LOCALE,
   getDictionary,
@@ -45,25 +46,21 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
   const { about } = dict;
 
   return (
-    <div>
+    <div className="overflow-x-clip">
       {/* Editorial Hero & Brand Story */}
       <section className="bg-base py-12 sm:py-16 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
             <div className="lg:col-span-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
-                {about.eyebrow}
-              </p>
-
-              <h1 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-copy-primary sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
+              <h1 className="text-3xl font-bold tracking-[-0.025em] text-copy-primary sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
                 {about.heading}
               </h1>
 
-              <p className="mt-5 max-w-prose text-base font-medium leading-relaxed text-copy-primary sm:text-lg">
+              <p className="mt-5 max-w-prose text-[1rem] font-medium leading-relaxed text-copy-primary sm:text-lg">
                 {about.lead}
               </p>
 
-              <div className="mt-5 max-w-prose space-y-4 text-base leading-relaxed text-copy-muted">
+              <div className="mt-5 max-w-prose space-y-4 text-[1rem] leading-relaxed text-copy-muted">
                 {about.storyParagraphs.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
@@ -91,17 +88,17 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
         </div>
       </section>
 
+      {/* Winding Brand Journey Graph (2013 - 2026) */}
+      <BrandJourneyGraph journey={about.journey} />
+
       {/* Roasting Craft & Principles */}
       <section className="border-y border-surface-border bg-surface-muted py-14 sm:py-16 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
-              {about.craftEyebrow}
-            </p>
-            <h2 className="mt-2.5 text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl">
+            <h2 className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl">
               {about.craftHeading}
             </h2>
-            <p className="mt-3 max-w-prose text-base leading-relaxed text-copy-muted">
+            <p className="mt-3 max-w-prose text-[1rem] leading-relaxed text-copy-muted">
               {about.craftIntro}
             </p>
           </div>
@@ -147,13 +144,10 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
           <div className="rounded-2xl border border-surface-border bg-surface p-7 sm:p-10 lg:p-12">
             <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-prose space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
-                  {about.closingEyebrow}
-                </p>
                 <h2 className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl">
                   {about.closingHeading}
                 </h2>
-                <p className="text-base leading-relaxed text-copy-muted">
+                <p className="text-[1rem] leading-relaxed text-copy-muted">
                   {about.closingDescription}
                 </p>
               </div>

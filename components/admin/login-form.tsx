@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { loginAction, type LoginActionState } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ export function LoginForm() {
     FormData
   >(loginAction, null);
   const [username, setUsername] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const usernameId = useId();
   const passwordId = useId();
@@ -77,18 +78,36 @@ export function LoginForm() {
         >
           Kata Sandi
         </Label>
-        <Input
-          id={passwordId}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="Masukkan kata sandi"
-          required
-          disabled={isPending}
-          aria-invalid={Boolean(passwordError)}
-          aria-describedby={passwordError ? passwordErrorId : undefined}
-          className="h-10 rounded-lg border-surface-border bg-surface px-3 text-sm text-copy-primary placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
-        />
+        <div className="relative">
+          <Input
+            id={passwordId}
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            placeholder="Masukkan kata sandi"
+            required
+            disabled={isPending}
+            aria-invalid={Boolean(passwordError)}
+            aria-describedby={passwordError ? passwordErrorId : undefined}
+            className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm text-copy-primary placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
+          />
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={
+              showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+            }
+            aria-pressed={showPassword}
+            className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted transition-colors hover:bg-surface-muted hover:text-copy-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-none disabled:opacity-50"
+          >
+            {showPassword ? (
+              <EyeOff className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Eye className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+        </div>
         {passwordError ? (
           <p
             id={passwordErrorId}

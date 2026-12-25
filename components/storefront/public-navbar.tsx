@@ -193,7 +193,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
         navbarZone === "studio-top" &&
           "border-b border-transparent bg-transparent text-studio-foreground",
         navbarZone === "studio-scrolled" &&
-          "border-b border-transparent bg-gradient-to-b from-studio/92 via-studio/65 to-transparent text-studio-foreground",
+          "border-b border-studio-border/60 bg-studio/92 text-studio-foreground",
         navbarZone === "cream" &&
           "border-b border-surface-border bg-base/98 text-copy-primary md:bg-base/95 md:backdrop-blur-sm",
       )
@@ -205,6 +205,29 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
 
   return (
     <header className={headerClasses}>
+      {/* Luminance-to-alpha white knockout SVG filter so RGB logo.png renders with true transparent background over dark studio without stacking-context black box */}
+      <svg
+        aria-hidden="true"
+        focusable="false"
+        className="pointer-events-none fixed h-0 w-0 overflow-hidden"
+      >
+        <defs>
+          <filter
+            id="kr-logo-studio-white"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+            colorInterpolationFilters="sRGB"
+          >
+            <feColorMatrix
+              type="matrix"
+              values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -1.15 0 0 1.10 0"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
         {/* Desktop 3-Zone Header (>= 768px) */}
         <div className="hidden h-20 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4">
@@ -223,9 +246,16 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 width={185}
                 height={108}
                 priority
+                style={
+                  isStudioVisual
+                    ? { filter: "url(#kr-logo-studio-white)" }
+                    : undefined
+                }
                 className={cn(
                   "h-12 w-auto object-contain transition-[filter] duration-300 motion-reduce:transition-none lg:h-14",
-                  isStudioVisual && "brightness-0 invert",
+                  isStudioVisual
+                    ? "mix-blend-screen"
+                    : "mix-blend-multiply",
                 )}
               />
             </Link>
@@ -313,7 +343,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                       alt="Kopi Rakyat"
                       width={185}
                       height={108}
-                      className="h-8 w-auto object-contain"
+                      className="h-8 w-auto object-contain mix-blend-multiply"
                     />
                   </div>
                   <SheetTitle className="sr-only">
@@ -376,9 +406,16 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 width={185}
                 height={108}
                 priority
+                style={
+                  isStudioVisual
+                    ? { filter: "url(#kr-logo-studio-white)" }
+                    : undefined
+                }
                 className={cn(
                   "h-10 w-auto object-contain transition-[filter] duration-300 motion-reduce:transition-none",
-                  isStudioVisual && "brightness-0 invert",
+                  isStudioVisual
+                    ? "mix-blend-screen"
+                    : "mix-blend-multiply",
                 )}
               />
             </Link>

@@ -129,23 +129,24 @@ export function HomeScrollShell({
       const navHeight = window.innerWidth >= 768 ? 80 : 64;
       const probeY = viewportHeight * 0.42;
 
-      // 1. Active chapter detection (works accurately for both 400vh pinned runways and normal sections)
+      // 1. Active chapter detection (ignores hidden Next.js Suspense template placeholders with 0x0 bounds)
       let detectedChapter: HomeChapterNumber = 1;
       for (let i = 0; i < CHAPTER_IDS.length; i += 1) {
         const el = document.getElementById(CHAPTER_IDS[i]);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
+        if (rect.height === 0 && rect.width === 0) continue;
         if (rect.top <= probeY) {
           detectedChapter = (i + 1) as HomeChapterNumber;
         }
       }
       setHomeActiveChapter(detectedChapter);
 
-      // 2. Adaptive Navbar studio vs. cream zone detection
+      // 2. Adaptive Navbar studio vs. cream zone detection (+6px tolerance avoids 1px border gap on mobile anchor landing)
       const snapshot = getHomeScrollSnapshot();
       const creamBoundary = document.getElementById("home-cream-boundary");
       const crossedCreamBoundary = creamBoundary
-        ? creamBoundary.getBoundingClientRect().top <= navHeight
+        ? creamBoundary.getBoundingClientRect().top <= navHeight + 6
         : false;
 
       if (snapshot.desktopCurtainCream || crossedCreamBoundary) {
@@ -164,6 +165,7 @@ export function HomeScrollShell({
     };
 
     evaluateZones();
+    const postHydrateRaf = window.requestAnimationFrame(evaluateZones);
     window.addEventListener("scroll", scheduleEvaluate, { passive: true });
     window.addEventListener("resize", scheduleEvaluate, { passive: true });
 
@@ -187,6 +189,7 @@ export function HomeScrollShell({
     }
 
     return () => {
+      window.cancelAnimationFrame(postHydrateRaf);
       if (pendingRaf) {
         window.cancelAnimationFrame(pendingRaf);
       }

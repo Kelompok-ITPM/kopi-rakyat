@@ -194,14 +194,14 @@ export function HomeChapter01Hero({
         className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-40 bg-gradient-to-t from-studio via-studio/50 to-transparent"
       />
 
-      {/* Upper-Center Editorial Framing (clears fixed navbar & coffee bag peaks) */}
+      {/* Upper-Center Editorial Framing (clears fixed navbar & coffee bag peaks with comfortable breathing room) */}
       <motion.div
         style={
           isDesktopCinematic
             ? { y: contentY, opacity: contentOpacity }
             : undefined
         }
-        className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-24 text-center sm:px-6 sm:pt-28 lg:pt-32"
+        className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-20 text-center sm:px-6 sm:pt-24 lg:pt-[84px]"
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-dim sm:text-xs">
           {copy.eyebrow}
@@ -209,16 +209,16 @@ export function HomeChapter01Hero({
 
         <h1
           id="hero-opening-heading"
-          className="mt-2.5 text-balance font-display text-display-hero font-semibold leading-[1.06] tracking-[-0.025em] text-studio-foreground"
+          className="mt-2 text-balance font-display text-display-hero font-semibold leading-[1.06] tracking-[-0.025em] text-studio-foreground"
         >
           {copy.title}
         </h1>
 
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-studio-muted sm:text-[1rem]">
+        <p className="mt-2.5 max-w-3xl text-sm leading-relaxed text-studio-muted sm:text-[1rem]">
           {copy.subtitle}
         </p>
 
-        <div className="mt-5 sm:mt-6">
+        <div className="mt-3.5 sm:mt-4">
           <Link
             href={catalogHref}
             className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-base px-6 py-2.5 text-sm font-semibold text-copy-primary shadow-[0_14px_30px_-14px_color-mix(in_srgb,var(--color-copy-primary)_70%,transparent)] transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio sm:px-7 sm:py-3"

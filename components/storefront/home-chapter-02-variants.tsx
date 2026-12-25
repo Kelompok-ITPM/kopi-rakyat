@@ -7,7 +7,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { getImageProps } from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -52,6 +52,44 @@ interface HomeChapter02VariantsProps {
   copy: Dictionary["landing"]["variantsStage"];
 }
 
+function pickBoundedPreloadUrl(
+  srcSet: string | undefined,
+  fallbackSrc: string | undefined,
+  maxWidth = 1080,
+): string | null {
+  if (srcSet) {
+    const candidates = srcSet
+      .split(",")
+      .map((entry) => {
+        const parts = entry.trim().split(/\s+/);
+        const url = parts[0];
+        const descriptor = parts[1] ?? "";
+        const width = descriptor.endsWith("w")
+          ? Number.parseInt(descriptor.slice(0, -1), 10)
+          : Number.NaN;
+        return { url, width };
+      })
+      .filter((item) => Boolean(item.url) && Number.isFinite(item.width))
+      .sort((a, b) => a.width - b.width);
+
+    const ideal =
+      candidates.find((c) => c.width >= 828 && c.width <= maxWidth) ??
+      [...candidates].reverse().find((c) => c.width <= maxWidth) ??
+      candidates[0];
+
+    if (ideal?.url) {
+      return ideal.url;
+    }
+  }
+
+  return fallbackSrc ?? null;
+}
+
+/**
+ * Landscape studio stage frame used on both desktop (16:10) and mobile/reduced-motion (4:3 / 16:10).
+ * Always uses the landscape desktop studio asset anchored to the bottom tabletop so 100% of the coffee
+ * bag and props stay completely uncropped across 390px–1440px+.
+ */
 function VariantStudioPicture({
   variant,
   sizes,
@@ -59,41 +97,16 @@ function VariantStudioPicture({
   variant: HomeVariantItem;
   sizes: string;
 }) {
-  const {
-    props: { srcSet: desktopSrcSet },
-  } = getImageProps({
-    alt: variant.alt,
-    width: 1344,
-    height: 756,
-    sizes,
-    quality: 85,
-    src: variant.desktopSrc,
-  });
-
-  const {
-    props: { srcSet: mobileSrcSet, ...mobileRest },
-  } = getImageProps({
-    alt: variant.alt,
-    width: 756,
-    height: 1344,
-    sizes,
-    quality: 85,
-    src: variant.mobileSrc,
-  });
-
   return (
-    <picture className="block h-full w-full">
-      <source media="(min-width: 768px)" srcSet={desktopSrcSet} sizes={sizes} />
-      <source srcSet={mobileSrcSet} sizes={sizes} />
-      <img
-        {...mobileRest}
-        loading="lazy"
-        decoding="async"
-        alt={variant.alt}
-        className="h-full w-full select-none object-cover object-center"
-        draggable={false}
-      />
-    </picture>
+    <Image
+      src={variant.desktopSrc}
+      alt={variant.alt}
+      fill
+      sizes={sizes}
+      quality={85}
+      draggable={false}
+      className="select-none object-cover object-bottom"
+    />
   );
 }
 
@@ -120,20 +133,22 @@ function DesktopPinnedVariantsStage({
     setActiveIndex((prev) => (prev === nextIdx ? prev : nextIdx));
   });
 
-  // Quietly warm the next variant's desktop studio image for instant crossfades
+  // Quietly warm the next variant's desktop studio image at bounded ~828–1080w resolution (avoid 4K w=3840)
   useEffect(() => {
     if (variants.length <= 1 || typeof window === "undefined") return;
     const nextVariant = variants[(activeIndex + 1) % variants.length];
     if (!nextVariant) return;
 
-    const nextUrl = getImageProps({
+    const { props } = getImageProps({
       alt: nextVariant.alt,
-      width: 1344,
-      height: 756,
-      sizes: "55vw",
+      width: 960,
+      height: 540,
+      sizes: "(min-width: 1280px) 680px, 55vw",
       quality: 85,
       src: nextVariant.desktopSrc,
-    }).props.src;
+    });
+
+    const nextUrl = pickBoundedPreloadUrl(props.srcSet, props.src, 1080);
 
     if (nextUrl) {
       const preloader = new window.Image();
@@ -476,7 +491,7 @@ function MobileAndReducedVariantsStage({
     <section
       id="chapter-02"
       aria-labelledby="chapter-02-heading"
-      className="scroll-mt-16 border-t border-studio-border bg-studio py-14 text-studio-foreground sm:py-16 lg:py-20"
+      className="scroll-mt-16 border-t border-studio-border bg-studio pt-20 pb-14 text-studio-foreground sm:pt-24 sm:pb-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Header + Persistent Escape Hatch */}

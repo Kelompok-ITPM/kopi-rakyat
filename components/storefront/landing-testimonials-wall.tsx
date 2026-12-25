@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import Link from "next/link";
 import { ArrowRight, Star } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -28,6 +35,8 @@ interface LandingTestimonialsWallProps {
   reviewPageHref: string;
   copy: LandingTestimonialsWallCopy;
 }
+
+const emptySubscribe = () => () => {};
 
 interface MarqueeColumnConfig {
   id: string;
@@ -183,6 +192,11 @@ export function LandingTestimonialsWall({
   copy,
 }: LandingTestimonialsWallProps) {
   const prefersReducedMotion = useReducedMotion();
+  const hasMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [isInView, setIsInView] = useState(true);
   const [isTabVisible, setIsTabVisible] = useState(true);
@@ -220,7 +234,8 @@ export function LandingTestimonialsWall({
       document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
-  const isMarqueePaused = Boolean(prefersReducedMotion) || !isInView || !isTabVisible;
+  const shouldUseStaticGrid = hasMounted && Boolean(prefersReducedMotion);
+  const isMarqueePaused = shouldUseStaticGrid || !isInView || !isTabVisible;
 
   const announcedIds = new Set<string>();
 
@@ -316,9 +331,9 @@ export function LandingTestimonialsWall({
             </motion.div>
           </motion.div>
 
-          {/* Right Vertical Marquee Wall (or calm static grid for reduced motion) */}
+          {/* Right Vertical Marquee Wall (or calm static grid for reduced motion; hydrated safely without SSR mismatch) */}
           <div className="lg:col-span-8">
-            {prefersReducedMotion ? (
+            {shouldUseStaticGrid ? (
               <div
                 aria-label={copy.marqueeAriaLabel}
                 className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
@@ -341,7 +356,7 @@ export function LandingTestimonialsWall({
                 className="kr-marquee-stage kr-marquee-mask relative h-[420px] overflow-hidden sm:h-[480px] lg:h-[520px]"
               >
                 <div className="grid h-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {columns.map((column) => {
+                  {columns.map((column, colIdx) => {
                     const trackStyle = {
                       "--marquee-duration": `${column.durationSec}s`,
                       animationDelay: `${column.delaySec}s`,
@@ -355,7 +370,10 @@ export function LandingTestimonialsWall({
                     return (
                       <div
                         key={column.id}
-                        className={`kr-marquee-column h-full overflow-hidden ${column.visibilityClass}`}
+                        tabIndex={0}
+                        role="group"
+                        aria-label={`${copy.marqueeAriaLabel} (${colIdx + 1}/${columns.length})`}
+                        className={`kr-marquee-column h-full overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${column.visibilityClass}`}
                       >
                         <div
                           className={`kr-marquee-track flex flex-col ${trackDirectionClass}`}

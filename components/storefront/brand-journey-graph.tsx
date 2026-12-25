@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Coffee,
   Flame,
@@ -27,6 +34,8 @@ import type { Dictionary } from "@/lib/i18n";
 
 type JourneyData = Dictionary["about"]["journey"];
 type MilestoneIconKey = JourneyData["milestones"][number]["icon"];
+
+const emptySubscribe = () => () => {};
 
 const MILESTONE_ICONS: Record<MilestoneIconKey, typeof Flame> = {
   flame: Flame,
@@ -83,7 +92,15 @@ interface BrandJourneyGraphProps {
 }
 
 export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
-  const prefersReducedMotion = useReducedMotion();
+  // Hydration-safe reduced motion (matches commit a2c59f3): server & initial client render stay identical
+  const hasMounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const rawReducedMotion = useReducedMotion();
+  const isReducedMotion = hasMounted && Boolean(rawReducedMotion);
+
   const { milestones } = journey;
 
   const trackContainerRef = useRef<HTMLDivElement | null>(null);
@@ -117,7 +134,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
     return milestones.map((_, idx) => idx / (milestones.length - 1));
   }, [milestones]);
 
-  // Rule 2 (motion-advanced): pause ambient active pulse when browser tab is hidden
+  // Pause ambient active node pulse when browser tab is hidden
   useEffect(() => {
     const handleVisibility = () => {
       setIsTabVisible(document.visibilityState === "visible");
@@ -220,13 +237,13 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
   );
 
   useMotionValueEvent(smoothProgress, "change", (latest) => {
-    if (!prefersReducedMotion) {
+    if (!isReducedMotion) {
       updateFromProgress(latest);
     }
   });
 
   useEffect(() => {
-    if (prefersReducedMotion || !geometry) {
+    if (isReducedMotion || !geometry) {
       return;
     }
     const pathEl = pathRef.current;
@@ -238,15 +255,22 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
     beaconX.set(pt.x);
     beaconY.set(pt.y);
     beaconOpacity.set(clamped > 0.005 && clamped < 0.995 ? 1 : 0);
-  }, [beaconOpacity, beaconX, beaconY, geometry, prefersReducedMotion, smoothProgress]);
+  }, [
+    beaconOpacity,
+    beaconX,
+    beaconY,
+    geometry,
+    isReducedMotion,
+    smoothProgress,
+  ]);
 
   const handleJumpToYear = (index: number) => {
     setActiveIndex(index);
     const targetRow = rowRefs.current[index];
     if (targetRow) {
       targetRow.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "center",
+        behavior: isReducedMotion ? "auto" : "smooth",
+        block: "start",
       });
     }
   };
@@ -256,12 +280,15 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
       aria-labelledby="brand-journey-heading"
       className="border-t border-surface-border bg-surface py-16 sm:py-20 lg:py-24"
     >
+      {/* Centered Editorial Heading & Subtitle */}
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Centered Editorial Heading & Subtitle */}
         <EditorialReveal className="mx-auto max-w-2xl text-center">
+          <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-brand">
+            {journey.eyebrow}
+          </p>
           <h2
             id="brand-journey-heading"
-            className="text-balance text-2xl font-bold tracking-[-0.025em] text-copy-primary sm:text-3xl lg:text-[2.25rem]"
+            className="mt-2.5 text-balance font-display text-display-section font-semibold leading-[1.14] tracking-[-0.02em] text-copy-primary"
           >
             {journey.heading}
           </h2>
@@ -269,17 +296,18 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
             {journey.subtitle}
           </p>
         </EditorialReveal>
+      </div>
 
-        {/* Interactive Year Quick-Jump Rail */}
-        <EditorialReveal delay={0.06} className="mt-8 flex justify-center">
-          <div
-            role="navigation"
+      {/* Full-Bleed Sticky Year Quick-Jump Rail (SOLID bg-surface/98, ZERO backdrop-filter) */}
+      <div className="sticky top-16 z-20 mt-8 border-y border-surface-border bg-surface/98 py-2.5 md:top-20">
+        <div className="mx-auto flex max-w-6xl justify-start px-4 sm:justify-center sm:px-6 lg:px-8">
+          <nav
             aria-label={journey.yearNavAriaLabel}
-            className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-surface-border bg-base p-1.5 shadow-[0_10px_26px_-18px_color-mix(in_srgb,var(--color-copy-primary)_20%,transparent)]"
+            className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-surface-border bg-base p-1"
           >
             {milestones.map((milestone, index) => {
               const isCurrent = activeIndex === index;
-              const isReached = prefersReducedMotion || index < reachedCount;
+              const isReached = isReducedMotion || index < reachedCount;
 
               return (
                 <button
@@ -287,7 +315,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                   type="button"
                   aria-current={isCurrent ? "step" : undefined}
                   onClick={() => handleJumpToYear(index)}
-                  className={`relative shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base sm:px-4 ${
+                  className={`relative inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3.5 font-mono text-xs font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base sm:min-h-9 sm:px-4 ${
                     isCurrent
                       ? "text-brand-foreground"
                       : isReached
@@ -300,7 +328,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                       layoutId="about-journey-year-pill"
                       aria-hidden="true"
                       transition={{
-                        duration: prefersReducedMotion ? 0.01 : 0.28,
+                        duration: isReducedMotion ? 0.01 : 0.28,
                         ease: ROASTERY_EASE,
                       }}
                       className="absolute inset-0 rounded-full bg-brand"
@@ -312,13 +340,15 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                 </button>
               );
             })}
-          </div>
-        </EditorialReveal>
+          </nav>
+        </div>
+      </div>
 
-        {/* Vertical S-Curve Winding Path Stage */}
+      {/* Vertical S-Curve Winding Path Stage */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div
           ref={trackContainerRef}
-          className="relative mt-14 sm:mt-16 lg:mt-20"
+          className="relative mt-12 sm:mt-14 lg:mt-16"
         >
           {/* SVG Winding S-Curve Layer (Measured live to intersect every node vertex) */}
           {geometry ? (
@@ -348,7 +378,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                 strokeWidth="10"
                 strokeLinecap="round"
                 style={{
-                  pathLength: prefersReducedMotion ? 1 : smoothProgress,
+                  pathLength: isReducedMotion ? 1 : smoothProgress,
                 }}
               />
 
@@ -361,12 +391,12 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                 strokeWidth="3.5"
                 strokeLinecap="round"
                 style={{
-                  pathLength: prefersReducedMotion ? 1 : smoothProgress,
+                  pathLength: isReducedMotion ? 1 : smoothProgress,
                 }}
               />
 
               {/* Traveling Roast Beacon Riding the Active Leading Tip */}
-              {!prefersReducedMotion ? (
+              {!isReducedMotion ? (
                 <motion.g
                   style={{
                     x: beaconX,
@@ -395,7 +425,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
             {milestones.map((milestone, index) => {
               const Icon = MILESTONE_ICONS[milestone.icon] ?? Flame;
               const isLeftCard = index % 2 === 0;
-              const isReached = prefersReducedMotion || index < reachedCount;
+              const isReached = isReducedMotion || index < reachedCount;
               const isCurrent = activeIndex === index;
 
               return (
@@ -404,46 +434,43 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                   ref={(node) => {
                     rowRefs.current[index] = node;
                   }}
-                  className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[64px_minmax(0,1fr)] sm:gap-6 lg:grid-cols-12 lg:gap-6"
+                  className="grid scroll-mt-36 grid-cols-[56px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[64px_minmax(0,1fr)] sm:gap-6 md:scroll-mt-40 lg:grid-cols-12 lg:gap-6"
                 >
-                  {/* Desktop Opposite-Side Architectural Year Display (Hidden on mobile) */}
+                  {/* Desktop Opposite-Side Architectural Year Display (aria-hidden to avoid SR duplication) */}
                   <div
-                    className={`hidden lg:flex lg:col-span-5 lg:flex-col ${
+                    aria-hidden="true"
+                    className={`hidden lg:col-span-5 lg:flex lg:flex-col ${
                       isLeftCard
                         ? "lg:order-3 lg:items-start lg:pl-6 lg:text-left"
                         : "lg:order-1 lg:items-end lg:pr-6 lg:text-right"
                     }`}
                   >
                     <span
-                      className={`font-bold leading-none tracking-[-0.04em] tabular-nums transition-colors duration-300 text-4xl xl:text-[3.25rem] ${
+                      className={`font-display text-4xl font-semibold leading-none tracking-[-0.03em] tabular-nums transition-colors duration-300 xl:text-[3.25rem] ${
                         isCurrent
                           ? "text-brand"
                           : isReached
-                            ? "text-brand/55"
-                            : "text-surface-border"
+                            ? "text-brand/75"
+                            : "text-copy-muted/75"
                       }`}
                     >
                       {milestone.year}
                     </span>
                     <span
-                      className={`mt-2 text-xs font-semibold tracking-[0.04em] uppercase transition-colors duration-300 ${
-                        isCurrent
-                          ? "text-accent"
-                          : isReached
-                            ? "text-copy-muted"
-                            : "text-copy-muted/65"
+                      className={`mt-2 text-xs font-semibold uppercase tracking-[0.04em] transition-colors duration-300 ${
+                        isCurrent ? "text-brand" : "text-copy-muted"
                       }`}
                     >
                       {milestone.phase}
                     </span>
                   </div>
 
-                  {/* Winding Path Vertex Node (Desktop swings Left ↔ Right across col-span-2; Mobile gentle left wave) */}
+                  {/* Winding Path Vertex Node (44x44px size-11 across all viewports) */}
                   <div
                     className={`col-start-1 row-start-1 flex items-center lg:order-2 lg:col-span-2 lg:col-start-auto lg:row-start-auto ${
                       isLeftCard
-                        ? "justify-start pl-1 lg:justify-start lg:pl-3"
-                        : "justify-end pr-1 lg:justify-end lg:pr-3"
+                        ? "justify-start pl-0.5 lg:justify-start lg:pl-3"
+                        : "justify-end pr-0.5 lg:justify-end lg:pr-3"
                     }`}
                   >
                     <button
@@ -453,16 +480,16 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                       type="button"
                       onClick={() => handleJumpToYear(index)}
                       aria-label={`${milestone.year} — ${milestone.title}`}
-                      className={`group relative flex size-10 cursor-pointer items-center justify-center rounded-full border-2 transition-[background-color,border-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:size-11 ${
+                      className={`group relative flex size-11 cursor-pointer items-center justify-center rounded-full border-2 transition-[background-color,border-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
                         isCurrent
-                          ? "scale-110 border-accent bg-brand text-brand-foreground shadow-[0_10px_24px_-8px_color-mix(in_srgb,var(--color-accent)_55%,transparent)]"
+                          ? "scale-105 border-accent bg-brand text-brand-foreground shadow-[0_10px_24px_-8px_color-mix(in_srgb,var(--color-accent)_55%,transparent)]"
                           : isReached
                             ? "border-accent bg-accent-dim text-brand hover:scale-105"
                             : "border-surface-border bg-surface text-copy-muted hover:border-brand/45 hover:text-brand"
                       }`}
                     >
                       {/* Subtle Breathing Halo Ring on Active Node (Pauses on hidden tab & reduced-motion) */}
-                      {isCurrent && !prefersReducedMotion && isTabVisible ? (
+                      {isCurrent && !isReducedMotion && isTabVisible ? (
                         <motion.span
                           aria-hidden="true"
                           className="pointer-events-none absolute -inset-1.5 rounded-full border border-accent/55"
@@ -480,7 +507,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                       ) : null}
 
                       <Icon
-                        className="size-4 sm:size-[18px]"
+                        className="size-[18px]"
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
@@ -490,7 +517,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                   {/* Milestone Story Card */}
                   <motion.div
                     initial={
-                      prefersReducedMotion
+                      isReducedMotion
                         ? { opacity: 1 }
                         : {
                             opacity: 0,
@@ -505,7 +532,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                     }}
                     viewport={ROASTERY_VIEWPORT}
                     transition={{
-                      duration: prefersReducedMotion ? 0.01 : 0.48,
+                      duration: isReducedMotion ? 0.01 : 0.48,
                       ease: ROASTERY_EASE,
                     }}
                     className={`col-start-2 row-start-1 lg:col-span-5 lg:col-start-auto lg:row-start-auto ${
@@ -532,7 +559,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                         </span>
                       </div>
 
-                      <h3 className="mt-3.5 text-lg font-bold leading-snug tracking-[-0.015em] text-copy-primary">
+                      <h3 className="mt-3.5 font-display text-lg font-semibold leading-snug tracking-[-0.015em] text-copy-primary sm:text-xl">
                         {milestone.title}
                       </h3>
 

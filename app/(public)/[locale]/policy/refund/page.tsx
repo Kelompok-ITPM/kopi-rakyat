@@ -1,11 +1,29 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PolicyNav } from "@/components/storefront/policy-nav";
+import { CheckCircle2 } from "lucide-react";
+import {
+  PolicyShell,
+  type PolicyHighlightItem,
+  type PolicyIconKey,
+} from "@/components/storefront/policy-shell";
 import { DEFAULT_LOCALE, getDictionary, isValidLocale } from "@/lib/i18n";
 
 interface PolicyRefundPageProps {
   params: Promise<{ locale: string }>;
 }
+
+const REFUND_HIGHLIGHT_ICONS: readonly PolicyIconKey[] = [
+  "video",
+  "camera",
+  "clock",
+];
+
+const REFUND_SECTION_ICONS: readonly PolicyIconKey[] = [
+  "rotate",
+  "video",
+  "shield",
+  "file",
+];
 
 export async function generateMetadata({
   params,
@@ -33,68 +51,81 @@ export default async function PolicyRefundPage({
   const { policy } = dict;
   const { refund } = policy;
 
-  return (
-    <div className="bg-base py-12 sm:py-16">
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <header>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
-            {policy.eyebrow}
-          </p>
-          <h1 className="mt-2.5 font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
-            {refund.title}
-          </h1>
-          <p className="mt-3 text-[1rem] leading-relaxed text-copy-muted">
-            {refund.subtitle}
-          </p>
+  const highlights: PolicyHighlightItem[] = refund.highlights.map(
+    (item, index) => ({
+      ...item,
+      icon: REFUND_HIGHLIGHT_ICONS[index] ?? "video",
+    }),
+  );
 
-          <PolicyNav locale={locale} activeTab="refund" policy={policy} />
-        </header>
+  const resolutionFlow = (
+    <section
+      aria-labelledby="refund-flow-heading"
+      className="rounded-2xl border border-surface-border bg-surface-muted/65 p-5 sm:p-6"
+    >
+      <h2
+        id="refund-flow-heading"
+        className="font-mono text-xs font-semibold uppercase tracking-[0.1em] text-brand"
+      >
+        {refund.flowHeading}
+      </h2>
 
-        <ol className="mt-10 space-y-6">
-          {refund.sections.map((section, index) => (
-            <li
-              key={section.title}
-              className="rounded-2xl border border-surface-border bg-surface p-6 sm:p-8"
-            >
-              <div className="flex items-start gap-4">
-                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-dim font-mono text-xs font-bold text-brand tabular-nums">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
+      <ol className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        {refund.flowSteps.map((step) => (
+          <li
+            key={step.step}
+            className="rounded-xl border border-surface-border bg-surface p-4"
+          >
+            <span className="inline-flex rounded-lg bg-accent-dim px-2 py-0.5 font-mono text-xs font-bold text-brand tabular-nums">
+              {step.step}
+            </span>
+            <h3 className="mt-2.5 font-display text-[1rem] font-semibold leading-snug text-copy-primary">
+              {step.title}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-copy-muted">
+              {step.detail}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-copy-primary sm:text-xl">
-                    {section.title}
-                  </h2>
+  const unboxingChecklist = (
+    <div className="mt-5 rounded-xl border border-surface-border bg-base p-4 sm:p-5">
+      <p className="font-mono text-xs font-semibold uppercase tracking-[0.1em] text-brand">
+        {refund.checklistHeading}
+      </p>
 
-                  <div className="mt-3 space-y-3 text-[1rem] leading-relaxed text-copy-muted">
-                    {section.paragraphs.map((paragraph) => (
-                      <p key={paragraph}>{paragraph}</p>
-                    ))}
-                  </div>
-
-                  {section.bullets && section.bullets.length > 0 && (
-                    <ul className="mt-4 space-y-2.5 border-t border-surface-border pt-4 text-sm leading-relaxed text-copy-primary">
-                      {section.bullets.map((bullet) => (
-                        <li key={bullet} className="flex items-start gap-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="mt-2 size-1.5 shrink-0 rounded-full bg-accent"
-                          />
-                          <span>{bullet}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ol>
-
-        <aside className="mt-10 rounded-2xl border border-surface-border bg-surface-muted/70 p-5 text-sm leading-relaxed text-copy-muted">
-          {policy.footerContactHint}
-        </aside>
-      </div>
+      <ul className="mt-3 space-y-2.5">
+        {refund.checklistItems.map((item) => (
+          <li key={item} className="flex items-start gap-2.5">
+            <CheckCircle2
+              className="mt-0.5 size-4 shrink-0 text-success"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="text-sm leading-relaxed text-copy-primary">
+              {item}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
+  );
+
+  return (
+    <PolicyShell
+      locale={locale}
+      activeTab="refund"
+      policy={policy}
+      title={refund.title}
+      subtitle={refund.subtitle}
+      highlights={highlights}
+      sections={refund.sections}
+      sectionIcons={REFUND_SECTION_ICONS}
+      beforeSections={resolutionFlow}
+      sectionFooters={{ 1: unboxingChecklist }}
+    />
   );
 }

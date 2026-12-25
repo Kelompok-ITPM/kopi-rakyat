@@ -138,6 +138,7 @@ export function ProductDetailControls({
     product.grindOptions[0] ?? "",
   );
   const [showStickyBar, setShowStickyBar] = useState(false);
+  const [isFooterVisible, setIsFooterVisible] = useState(false);
 
   const sizeLabelId = useId();
   const grindLabelId = useId();
@@ -166,6 +167,29 @@ export function ProductDetailControls({
     observer.observe(target);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const footerEl = document.getElementById("public-footer");
+    if (!footerEl) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsFooterVisible(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0 },
+    );
+
+    observer.observe(footerEl);
+    return () => observer.disconnect();
+  }, []);
+
+  const stickyBarVisible = showStickyBar && !isFooterVisible;
 
   const selectedSize =
     product.sizes.find((item) => item.id === selectedSizeId) ??
@@ -438,15 +462,15 @@ export function ProductDetailControls({
         </div>
       </div>
 
-      {/* Solid Mobile Sticky Bottom Bar (< 640px, ZERO backdrop-filter, IntersectionObserver-triggered) */}
+      {/* Solid Mobile Sticky Bottom Bar (< 640px, ZERO backdrop-filter, IntersectionObserver-triggered, hides when #public-footer enters view) */}
       <div
         role="region"
         aria-label={copy.stickyBarAriaLabel}
-        aria-hidden={!showStickyBar}
-        inert={!showStickyBar ? true : undefined}
+        aria-hidden={!stickyBarVisible}
+        inert={!stickyBarVisible ? true : undefined}
         className={cn(
           "fixed inset-x-0 bottom-0 z-30 border-t border-surface-border bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-10px_28px_-14px_color-mix(in_srgb,var(--color-copy-primary)_16%,transparent)] transition-[transform,opacity] duration-[220ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none sm:hidden",
-          showStickyBar
+          stickyBarVisible
             ? "translate-y-0 opacity-100"
             : "pointer-events-none translate-y-full opacity-0",
         )}
@@ -469,7 +493,7 @@ export function ProductDetailControls({
               href={product.shopeeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              tabIndex={showStickyBar ? 0 : -1}
+              tabIndex={stickyBarVisible ? 0 : -1}
               className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors duration-150 hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span>{copy.buyOnShopee}</span>

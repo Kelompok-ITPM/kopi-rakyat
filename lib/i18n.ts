@@ -85,6 +85,8 @@ export interface Dictionary {
       hours: string;
     };
     copyright: string;
+    backToTop: string;
+    backToTopAriaLabel: string;
   };
   landing: {
     metaTitle: string;
@@ -303,7 +305,14 @@ export interface Dictionary {
     storyParagraphs: readonly string[];
     imageAlt: string;
     imageCaption: string;
+    roasteryImageAlt: string;
+    roasteryImageCaption: string;
+    heritageProof: readonly {
+      value: string;
+      label: string;
+    }[];
     journey: {
+      eyebrow: string;
       heading: string;
       subtitle: string;
       yearNavAriaLabel: string;
@@ -326,6 +335,8 @@ export interface Dictionary {
     craftEyebrow: string;
     craftHeading: string;
     craftIntro: string;
+    craftImageAlt: string;
+    craftImageCaption: string;
     pillars: readonly {
       number: string;
       title: string;
@@ -339,6 +350,14 @@ export interface Dictionary {
   policy: {
     eyebrow: string;
     navAriaLabel: string;
+    sidebarRoutesHeading: string;
+    tocHeading: string;
+    mobileTocToggle: string;
+    pagination: {
+      previousLabel: string;
+      nextLabel: string;
+      backToOverviewLabel: string;
+    };
     tabs: {
       overview: string;
       refund: string;
@@ -350,6 +369,10 @@ export interface Dictionary {
       metaDescription: string;
       title: string;
       subtitle: string;
+      highlights: readonly {
+        title: string;
+        detail: string;
+      }[];
       sections: readonly PolicySection[];
       quickLinksHeading: string;
       refundCard: {
@@ -368,6 +391,18 @@ export interface Dictionary {
       metaDescription: string;
       title: string;
       subtitle: string;
+      highlights: readonly {
+        title: string;
+        detail: string;
+      }[];
+      checklistHeading: string;
+      checklistItems: readonly string[];
+      flowHeading: string;
+      flowSteps: readonly {
+        step: string;
+        title: string;
+        detail: string;
+      }[];
       sections: readonly PolicySection[];
     };
     shipping: {
@@ -375,6 +410,16 @@ export interface Dictionary {
       metaDescription: string;
       title: string;
       subtitle: string;
+      highlights: readonly {
+        title: string;
+        detail: string;
+      }[];
+      flowHeading: string;
+      flowSteps: readonly {
+        step: string;
+        title: string;
+        detail: string;
+      }[];
       sections: readonly PolicySection[];
     };
   };
@@ -462,6 +507,8 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         hours: "Senin – Minggu, 09.00 – 21.00 WIB",
       },
       copyright: "© Kopi Rakyat Malang",
+      backToTop: "Kembali ke atas",
+      backToTopAriaLabel: "Gulir kembali ke bagian paling atas halaman",
     },
     landing: {
       metaTitle: "Kopi Rakyat — Cafe & Roastery Malang Sejak 2013",
@@ -810,7 +857,30 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         "Petani kopi memeriksa biji kopi yang sedang dikeringkan di para-para rumah pengering",
       imageCaption:
         "Pemilihan dan pengeringan biji kopi yang terjaga menjadi fondasi rasa sebelum proses sangrai di Malang.",
+      roasteryImageAlt:
+        "Suasana hangat ruang Cafe dan Roastery Kopi Rakyat di Malang dengan mesin sangrai dan meja seduh",
+      roasteryImageCaption:
+        "Ruang sangrai dan seduh Kopi Rakyat di Malang—tempat setiap batch Dampit dipantau sejak 2013.",
+      heritageProof: [
+        {
+          value: "Sejak 2013",
+          label: "Konsisten Menyangrai",
+        },
+        {
+          value: "Roastery Malang",
+          label: "Cafe & Sangrai Lokal",
+        },
+        {
+          value: "4 Varietas Dampit",
+          label: "Robusta · Arabica · Lanang · Excelsa",
+        },
+        {
+          value: "4 Pilihan Gilingan",
+          label: "Biji Utuh hingga Halus",
+        },
+      ],
       journey: {
+        eyebrow: "JEJAK PERJALANAN",
         heading: "Perjalanan Kopi Rakyat dari Masa ke Masa",
         subtitle:
           "Jejak langkah sangrai kami dari ruang kecil di Malang sejak 2013 hingga etalase digital resmi hari ini.",
@@ -885,6 +955,10 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       craftHeading: "Tiga Pilar di Balik Setiap Kemasan",
       craftIntro:
         "Kami menjaga proses dari pemilihan bahan baku hingga informasi pembelian agar pengalaman menikmati kopi terasa lugas dan dapat dipercaya.",
+      craftImageAlt:
+        "Meja cupping roastery dengan empat mangkuk tekstur gilingan kopi dari Biji Utuh, Kasar, Sedang, hingga Halus",
+      craftImageCaption:
+        "Empat karakter gilingan segar—Biji Utuh, Kasar, Sedang, dan Halus—disiapkan sesuai metode seduh pilihan Anda.",
       pillars: [
         {
           number: "01",
@@ -914,6 +988,14 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
     policy: {
       eyebrow: "INFORMASI & KEBIJAKAN",
       navAriaLabel: "Navigasi halaman kebijakan",
+      sidebarRoutesHeading: "Halaman Kebijakan",
+      tocHeading: "Di Halaman Ini",
+      mobileTocToggle: "Daftar Isi Pasal",
+      pagination: {
+        previousLabel: "Sebelumnya",
+        nextLabel: "Selanjutnya",
+        backToOverviewLabel: "Kembali ke Ringkasan",
+      },
       tabs: {
         overview: "Ringkasan Kebijakan",
         refund: "Kebijakan Pengembalian",
@@ -928,6 +1010,23 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         title: "Ringkasan Kebijakan Kopi Rakyat",
         subtitle:
           "Panduan singkat mengenai fungsi etalase resmi ini serta mekanisme pembelian, pengembalian, dan pengiriman pesanan kopi Anda.",
+        highlights: [
+          {
+            title: "Katalog & Referensi Resmi",
+            detail:
+              "Info asal biji, berat 100gr–1000gr, dan harga resmi Malang.",
+          },
+          {
+            title: "Transaksi via Shopee & Tokopedia",
+            detail:
+              "Checkout langsung melalui toko resmi marketplace kami.",
+          },
+          {
+            title: "Perlindungan Escrow Marketplace",
+            detail:
+              "Pembayaran, promo kirim, dan komplain terlindungi aplikasi.",
+          },
+        ],
         sections: [
           {
             title: "Peran Website Etalase Resmi",
@@ -969,6 +1068,50 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         title: "Kebijakan Pengembalian & Komplain",
         subtitle:
           "Kami menjaga setiap kemasan kopi sebelum dikirim. Berikut ketentuan jelas apabila terjadi kendala pada pesanan yang Anda terima.",
+        highlights: [
+          {
+            title: "Wajib Video Unboxing Utuh",
+            detail:
+              "Rekaman tanpa jeda dari paket tersegel hingga isi & label terlihat.",
+          },
+          {
+            title: "Foto Resi & Kemasan",
+            detail:
+              "Sertakan foto label kirim serta bagian kemasan yang berkendala.",
+          },
+          {
+            title: "Ajukan Sebelum Pesanan Selesai",
+            detail:
+              "Kirim klaim selama masih dalam masa garansi marketplace.",
+          },
+        ],
+        checklistHeading: "Checklist Bukti Unboxing",
+        checklistItems: [
+          "Video unboxing utuh tanpa jeda sejak paket masih tersegel rapi",
+          "Foto resi pengiriman dan bagian kemasan yang rusak atau tidak sesuai",
+          "Diajukan sebelum status pesanan selesai otomatis di aplikasi marketplace",
+        ],
+        flowHeading: "Alur 3 Langkah Resolusi Marketplace",
+        flowSteps: [
+          {
+            step: "01",
+            title: "Rekam Unboxing Utuh",
+            detail:
+              "Mulai rekam sebelum segel paket dibuka hingga label produk terlihat jelas.",
+          },
+          {
+            step: "02",
+            title: "Lampirkan Resi & Foto",
+            detail:
+              "Foto resi pengiriman serta bagian kemasan yang rusak atau keliru.",
+          },
+          {
+            step: "03",
+            title: "Ajukan di Pusat Resolusi",
+            detail:
+              "Kirim klaim melalui Shopee atau Tokopedia sebelum pesanan selesai.",
+          },
+        ],
         sections: [
           {
             title: "Kondisi yang Memenuhi Syarat Pengajuan Komplain",
@@ -1019,6 +1162,50 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         title: "Kebijakan Pengiriman & Pengemasan",
         subtitle:
           "Setiap pesanan kopi Kopi Rakyat disiapkan dari roastery kami di Malang dengan pengemasan rapat agar aroma dan kesegaran tetap terjaga di perjalanan.",
+        highlights: [
+          {
+            title: "Cut-Off 14.00 WIB Hari Kerja",
+            detail:
+              "Pesanan lunas sebelum 14.00 diprioritaskan kirim hari yang sama.",
+          },
+          {
+            title: "Giling Segar Menjelang Kirim",
+            detail:
+              "Kopi bubuk digiling segar dan dikemas food-grade bersegel.",
+          },
+          {
+            title: "Resi Otomatis di Aplikasi Marketplace",
+            detail:
+              "Lacak paket langsung melalui menu Pesanan Saya.",
+          },
+        ],
+        flowHeading: "Alur 4 Tahap Pemrosesan & Kirim",
+        flowSteps: [
+          {
+            step: "01",
+            title: "Konfirmasi < 14.00 WIB",
+            detail:
+              "Pesanan lunas pada hari kerja masuk antrean proses hari yang sama.",
+          },
+          {
+            step: "02",
+            title: "Sangrai / Giling Segar",
+            detail:
+              "Kopi bubuk digiling segar sesuai catatan Kasar, Sedang, atau Halus.",
+          },
+          {
+            step: "03",
+            title: "Kemas Food-Grade Bersegel",
+            detail:
+              "Disegel rapat dengan pelindung tambahan untuk pengiriman antarkota.",
+          },
+          {
+            step: "04",
+            title: "Serah Kurir & Lacak Resi",
+            detail:
+              "Nomor resi terbit otomatis di aplikasi Shopee atau Tokopedia.",
+          },
+        ],
         sections: [
           {
             title: "Jadwal Pemrosesan & Batas Waktu Pesanan",
@@ -1145,6 +1332,8 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         hours: "Mon – Sun, 09:00 – 21:00 WIB",
       },
       copyright: "© Kopi Rakyat Malang",
+      backToTop: "Back to top",
+      backToTopAriaLabel: "Scroll back to the top of the page",
     },
     landing: {
       metaTitle: "Kopi Rakyat — Cafe & Roastery Malang Since 2013",
@@ -1493,7 +1682,30 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         "Coffee farmer inspecting coffee beans drying on raised drying beds inside a highland drying house",
       imageCaption:
         "Careful bean selection and drying lay the foundation before every roast batch in Malang.",
+      roasteryImageAlt:
+        "Warm interior of Kopi Rakyat Cafe and Roastery in Malang featuring the coffee roaster and brew bar",
+      roasteryImageCaption:
+        "Kopi Rakyat's Malang roasting and brew space—where every Dampit batch has been monitored since 2013.",
+      heritageProof: [
+        {
+          value: "Since 2013",
+          label: "Consistent Roasting",
+        },
+        {
+          value: "Malang Roastery",
+          label: "Local Cafe & Roastery",
+        },
+        {
+          value: "4 Dampit Varieties",
+          label: "Robusta · Arabica · Lanang · Excelsa",
+        },
+        {
+          value: "4 Grind Options",
+          label: "Whole Bean to Fine",
+        },
+      ],
       journey: {
+        eyebrow: "OUR MILESTONES",
         heading: "The Kopi Rakyat Journey Over Time",
         subtitle:
           "Tracing our roasting milestones from a modest Malang roastery in 2013 to our official digital storefront today.",
@@ -1568,6 +1780,10 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       craftHeading: "Three Pillars Behind Every Bag",
       craftIntro:
         "From sourcing beans to presenting clear product specifications, we keep every step straightforward and transparent.",
+      craftImageAlt:
+        "Roastery cupping table displaying four coffee grind textures from Whole Bean and Coarse to Medium and Fine",
+      craftImageCaption:
+        "Four freshly prepared textures—Whole Bean, Coarse, Medium, and Fine—matched to your brewing method.",
       pillars: [
         {
           number: "01",
@@ -1597,6 +1813,14 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
     policy: {
       eyebrow: "INFORMATION & POLICIES",
       navAriaLabel: "Policy pages navigation",
+      sidebarRoutesHeading: "Policy Pages",
+      tocHeading: "On This Page",
+      mobileTocToggle: "Section Contents",
+      pagination: {
+        previousLabel: "Previous",
+        nextLabel: "Next",
+        backToOverviewLabel: "Back to Overview",
+      },
       tabs: {
         overview: "Policy Overview",
         refund: "Refund Policy",
@@ -1611,6 +1835,23 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         title: "Kopi Rakyat Policy Overview",
         subtitle:
           "How our official storefront catalog works alongside protected marketplace checkout, returns, and shipping.",
+        highlights: [
+          {
+            title: "Official Catalog & Reference",
+            detail:
+              "Bean origin, 100gr–1000gr weights, and official Malang pricing.",
+          },
+          {
+            title: "Checkout via Shopee & Tokopedia",
+            detail:
+              "Direct purchase through our official marketplace stores.",
+          },
+          {
+            title: "Marketplace Escrow Protection",
+            detail:
+              "Payments, shipping promos, and claims protected in-app.",
+          },
+        ],
         sections: [
           {
             title: "Role of This Official Storefront",
@@ -1652,6 +1893,50 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         title: "Refund & Complaint Policy",
         subtitle:
           "Every bag is inspected before dispatch. Here is how we handle packaging damage or order discrepancies if an issue occurs.",
+        highlights: [
+          {
+            title: "Continuous Unboxing Video",
+            detail:
+              "Unedited clip from sealed parcel until bag label and contents show.",
+          },
+          {
+            title: "Shipping Label & Bag Photos",
+            detail:
+              "Attach clear photos of the airway bill and damaged/mismatched pack.",
+          },
+          {
+            title: "Submit Before Order Completes",
+            detail:
+              "File within the marketplace return guarantee window.",
+          },
+        ],
+        checklistHeading: "Unboxing Evidence Checklist",
+        checklistItems: [
+          "One continuous, unedited unboxing video starting from the sealed parcel",
+          "Clear photos of the shipping label and any damaged or mismatched bag",
+          "Submitted before auto-completion inside the marketplace app",
+        ],
+        flowHeading: "3-Step Marketplace Resolution Flow",
+        flowSteps: [
+          {
+            step: "01",
+            title: "Record Full Unboxing",
+            detail:
+              "Start recording before breaking the seal until the bag label is clearly visible.",
+          },
+          {
+            step: "02",
+            title: "Attach Label & Photos",
+            detail:
+              "Capture the shipping label and any damaged or mismatched items.",
+          },
+          {
+            step: "03",
+            title: "File in Resolution Center",
+            detail:
+              "Submit your claim in Shopee or Tokopedia before order completion.",
+          },
+        ],
         sections: [
           {
             title: "Eligible Return & Complaint Cases",
@@ -1702,6 +1987,50 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         title: "Shipping & Packaging Policy",
         subtitle:
           "Orders are packed at our Malang roastery in sealed pouches to protect aroma and freshness throughout delivery.",
+        highlights: [
+          {
+            title: "14:00 WIB Working-Day Cut-Off",
+            detail:
+              "Paid orders before 14:00 WIB are queued for same-day handover.",
+          },
+          {
+            title: "Ground Fresh Before Dispatch",
+            detail:
+              "Ground packs are milled fresh and sealed in food-grade pouches.",
+          },
+          {
+            title: "Auto Tracking in Marketplace App",
+            detail:
+              "Follow live courier updates under My Orders.",
+          },
+        ],
+        flowHeading: "4-Stage Processing & Dispatch Flow",
+        flowSteps: [
+          {
+            step: "01",
+            title: "Confirmed < 14:00 WIB",
+            detail:
+              "Working-day paid orders queue for same-day packing.",
+          },
+          {
+            step: "02",
+            title: "Roast / Fresh Grind",
+            detail:
+              "Ground orders are freshly milled to Coarse, Medium, or Fine.",
+          },
+          {
+            step: "03",
+            title: "Sealed Food-Grade Pack",
+            detail:
+              "Tightly sealed with protective outer wrapping for transit.",
+          },
+          {
+            step: "04",
+            title: "Courier Handover & Track",
+            detail:
+              "Tracking numbers appear automatically in Shopee or Tokopedia.",
+          },
+        ],
         sections: [
           {
             title: "Order Processing Cut-Off",

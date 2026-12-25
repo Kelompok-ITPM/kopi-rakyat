@@ -1,9 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, Coffee, MapPin } from "lucide-react";
+import { ArrowUpRight, Coffee } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
 import { localePath, type Locale } from "@/lib/i18n";
 import type { PublicProductCard } from "@/lib/queries/products";
+import {
+  formatSizeRange,
+  normalizeRoastSpectrum,
+  parseTastingNotes,
+} from "@/lib/roast";
 
 export function isNextOptimizedImageUrl(url: string): boolean {
   if (url.startsWith("/")) {
@@ -15,35 +20,6 @@ export function isNextOptimizedImageUrl(url: string): boolean {
   } catch {
     return false;
   }
-}
-
-function parseTastingNotes(rawNotes: string, maxItems = 3): string[] {
-  return rawNotes
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .slice(0, maxItems);
-}
-
-function getShortRoastLabel(roastLevel: string): string {
-  const trimmed = roastLevel.trim();
-  const withoutSuffix = trimmed.replace(/\s+roast$/i, "");
-  return withoutSuffix || trimmed;
-}
-
-function getRoastDotClasses(roastLevel: string): [string, string, string] {
-  const normalized = roastLevel.toLowerCase();
-
-  if (normalized.includes("dark") && !normalized.includes("medium")) {
-    return ["bg-copy-primary", "bg-copy-primary", "bg-copy-primary"];
-  }
-  if (normalized.includes("medium") && normalized.includes("dark")) {
-    return ["bg-brand", "bg-brand", "bg-accent"];
-  }
-  if (normalized.includes("light")) {
-    return ["bg-accent", "bg-surface-border", "bg-surface-border"];
-  }
-  return ["bg-accent", "bg-accent", "bg-surface-border"];
 }
 
 interface ProductCardProps {
@@ -62,22 +38,22 @@ export function ProductCard({
   const href = localePath(locale, `produk/${product.slug}`);
   const primaryImage = product.primaryImage;
   const tastingNotes = parseTastingNotes(product.notes, 3);
-  const shortRoastLabel = getShortRoastLabel(product.roastLevel);
-  const roastDots = getRoastDotClasses(product.roastLevel);
+  const roast = normalizeRoastSpectrum(product.roastLevel);
+  const sizeRange = formatSizeRange(product.availableSizes);
 
   return (
     <Link
       href={href}
-      className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[5px] hover:border-brand/45 hover:shadow-[0_20px_42px_-20px_color-mix(in_srgb,var(--color-brand)_28%,transparent),0_8px_18px_-10px_color-mix(in_srgb,var(--color-copy-primary)_13%,transparent)] focus-visible:-translate-y-[3px] focus-visible:border-brand/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
+      className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-[5px] hover:border-brand/45 hover:shadow-[0_20px_42px_-20px_color-mix(in_srgb,var(--color-brand)_28%,transparent),0_8px_18px_-10px_color-mix(in_srgb,var(--color-copy-primary)_13%,transparent)] focus-visible:-translate-y-[3px] focus-visible:border-brand/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:focus-visible:translate-y-0"
     >
-      {/* Top Copper Accent Hairline Reveal */}
+      {/* Top Copper Accent Hairline Reveal (Roastery Shelf Choreography) */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2.5px] origin-left scale-x-0 bg-accent transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none"
       />
 
-      {/* Universal-Fit Studio Image Frame (1:1 object-contain, zero crop, zero overlays) */}
-      <div className="relative aspect-square w-full border-b border-surface-border/75 bg-surface p-2.5 sm:p-3">
+      {/* Museum-Mat White Photo Frame (1:1 object-contain, zero crop, zero overlays, zero img zoom) */}
+      <div className="relative aspect-square w-full border-b border-surface-border/75 bg-surface p-3 sm:p-4">
         {primaryImage ? (
           <div className="relative h-full w-full">
             <Image
@@ -96,78 +72,93 @@ export function ProductCard({
         )}
       </div>
 
-      {/* Roastery Spec Content Body */}
+      {/* Editorial Roastery Content Body */}
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        {/* Category Pill & Roast Depth Indicator */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full bg-accent-dim px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.02em] text-brand">
-            {product.category}
-          </span>
+        {/* Row 1: Compact Category · Origin & Precision 4-Segment Roast Meter */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1 text-[11px] leading-none">
+            <span className="shrink-0 font-semibold uppercase tracking-[0.06em] text-brand">
+              {product.category}
+            </span>
+            <span aria-hidden="true" className="shrink-0 text-copy-muted/60">
+              ·
+            </span>
+            <span
+              title={product.origin}
+              className="truncate font-medium text-copy-muted"
+            >
+              {product.origin}
+            </span>
+          </div>
 
           <span
-            title={product.roastLevel}
-            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-copy-muted"
+            title={roast.rawLabel}
+            className="inline-flex shrink-0 items-center gap-1.5 text-[11px] leading-none font-medium text-copy-muted"
           >
-            <span className="inline-flex items-center gap-0.5" aria-hidden="true">
-              {roastDots.map((dotClass, dotIndex) => (
-                <span
-                  key={dotIndex}
-                  className={`size-1.5 rounded-full ${dotClass}`}
-                />
-              ))}
+            <span
+              className="inline-flex items-center gap-0.5"
+              aria-hidden="true"
+            >
+              {[1, 2, 3, 4].map((segment) => {
+                const filled = segment <= roast.step;
+                return (
+                  <span
+                    key={segment}
+                    className={
+                      filled
+                        ? `h-1 w-2.5 rounded-full ${roast.segmentFillClass}`
+                        : "h-1 w-2.5 rounded-full border border-surface-border/80 bg-surface-muted"
+                    }
+                  />
+                );
+              })}
             </span>
-            <span className="truncate">{shortRoastLabel}</span>
+            <span aria-hidden="true" className="whitespace-nowrap">
+              {roast.shortLabel}
+            </span>
+            <span className="sr-only">{roast.rawLabel}</span>
           </span>
         </div>
 
-        {/* Product Title & Origin */}
-        <h3 className="mt-3 line-clamp-2 text-[1.0625rem] font-bold leading-snug tracking-[-0.015em] text-copy-primary transition-colors duration-200 group-hover:text-brand">
+        {/* Row 2: Editorial Display Title (Fraunces) */}
+        <h3 className="mt-2.5 line-clamp-2 font-display text-[1.125rem] font-semibold leading-[1.26] tracking-[-0.015em] text-copy-primary transition-colors duration-200 group-hover:text-brand sm:text-[1.1875rem]">
           {product.name}
         </h3>
 
-        <p className="mt-1 flex items-center gap-1.5 text-xs text-copy-muted">
-          <MapPin
-            className="size-3.5 shrink-0 text-accent"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          <span className="truncate">{product.origin}</span>
-        </p>
-
-        {/* Scannable Tasting Notes Chips (max 3) */}
+        {/* Row 3: Quiet Editorial Tasting Notes (Max 3, Copper Middots) */}
         {tastingNotes.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {tastingNotes.map((note) => (
-              <span
-                key={note}
-                className="inline-flex items-center rounded-full border border-surface-border/75 bg-surface-muted/80 px-2.5 py-0.5 text-[11px] font-medium text-copy-primary/85 transition-colors duration-200 group-hover:border-accent/35 group-hover:bg-accent-dim/45"
-              >
+          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-copy-muted">
+            {tastingNotes.map((note, idx) => (
+              <span key={note}>
+                {idx > 0 ? (
+                  <span
+                    aria-hidden="true"
+                    className="mx-1.5 font-semibold text-accent"
+                  >
+                    ·
+                  </span>
+                ) : null}
                 {note}
               </span>
             ))}
-          </div>
+          </p>
         ) : null}
 
-        {/* Bottom-Pinned Sizes, Starting Price & Circular Arrow CTA */}
+        {/* Row 4: Bottom-Pinned Size Range, Starting Price & Circular Arrow CTA */}
         <div className="mt-auto pt-4">
-          {product.availableSizes.length > 0 ? (
-            <div className="mb-3 flex flex-wrap items-center gap-1.5">
-              {product.availableSizes.map((size) => (
-                <span
-                  key={size}
-                  className="rounded-md border border-surface-border/70 bg-base px-2 py-0.5 font-mono text-[11px] font-medium text-copy-muted tabular-nums"
-                >
-                  {size}
-                </span>
-              ))}
-            </div>
-          ) : null}
-
           <div className="flex items-end justify-between gap-3 border-t border-surface-border/75 pt-3">
             <div className="min-w-0">
-              <span className="block text-[11px] font-medium text-copy-muted">
-                {startingFromLabel}
-              </span>
+              <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-copy-muted">
+                <span>{startingFromLabel}</span>
+                {sizeRange ? (
+                  <>
+                    <span aria-hidden="true" className="text-copy-muted/60">
+                      ·
+                    </span>
+                    <span className="font-mono tabular-nums">{sizeRange}</span>
+                  </>
+                ) : null}
+              </p>
               <p className="mt-0.5 text-[1.0625rem] font-bold leading-tight tracking-[-0.02em] text-copy-primary tabular-nums sm:text-lg">
                 {product.startingPrice !== null
                   ? formatRupiah(product.startingPrice)

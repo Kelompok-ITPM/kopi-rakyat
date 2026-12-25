@@ -206,6 +206,16 @@ export interface Dictionary {
     title: string;
     subtitle: string;
     filterAll: string;
+    allRoastsLabel: string;
+    categoryFilterAriaLabel: string;
+    roastFilterAriaLabel: string;
+    sortLabel: string;
+    sortAriaLabel: string;
+    sortOptions: {
+      default: string;
+      priceAsc: string;
+      priceDesc: string;
+    };
     showingProductsPrefix: string;
     showingProductsSuffix: string;
     startingFrom: string;
@@ -225,6 +235,13 @@ export interface Dictionary {
     sizeLabel: string;
     grindLabel: string;
     grindHelperText: string;
+    brewHintLabel: string;
+    shareButton: string;
+    shareCopied: string;
+    shareError: string;
+    shareAriaLabel: string;
+    jumpToProfileCta: string;
+    stickyBarAriaLabel: string;
     buyOnShopee: string;
     shopeeUnavailable: string;
     buyOnTokopedia: string;
@@ -232,6 +249,50 @@ export interface Dictionary {
     notFoundTitle: string;
     notFoundDescription: string;
     backToCatalogCta: string;
+    gallery: {
+      thumbnailsAriaLabel: string;
+      prevAriaLabel: string;
+      nextAriaLabel: string;
+      zoomCta: string;
+      zoomAriaLabel: string;
+      lightboxAriaLabel: string;
+      closeLightboxAriaLabel: string;
+    };
+    roasteryProfile: {
+      eyebrow: string;
+      heading: string;
+      roastSpectrumLabel: string;
+      availableGrindsLabel: string;
+      lightRoastTone: string;
+      steps: {
+        light: string;
+        medium: string;
+        mediumDark: string;
+        dark: string;
+      };
+    };
+    story: {
+      eyebrow: string;
+      highlights: readonly {
+        title: string;
+        description: string;
+      }[];
+    };
+    productReviews: {
+      eyebrow: string;
+      heading: string;
+      countSuffix: string;
+      viewAllCta: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      emptyCta: string;
+    };
+    relatedProducts: {
+      eyebrow: string;
+      heading: string;
+      subtitle: string;
+      viewCatalogCta: string;
+    };
   };
   about: {
     metaTitle: string;
@@ -626,6 +687,16 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       subtitle:
         "Tersedia dalam ukuran kemasan 100gr, 500gr, dan 1000gr dengan pilihan Biji Utuh, Kasar, Sedang, dan Halus.",
       filterAll: "Semua",
+      allRoastsLabel: "Semua Sangrai",
+      categoryFilterAriaLabel: "Filter kategori kopi",
+      roastFilterAriaLabel: "Filter tingkat sangrai",
+      sortLabel: "Urutkan",
+      sortAriaLabel: "Urutkan daftar produk kopi",
+      sortOptions: {
+        default: "Urutan Default",
+        priceAsc: "Harga Terendah",
+        priceDesc: "Harga Tertinggi",
+      },
       showingProductsPrefix: "Menampilkan",
       showingProductsSuffix: "produk",
       startingFrom: "Mulai",
@@ -648,6 +719,13 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       grindLabel: "Pilihan Gilingan",
       grindHelperText:
         "Pilihan gilingan digunakan sebagai referensi saat memesan di marketplace dan tidak mengubah harga.",
+      brewHintLabel: "Cocok untuk metode seduh",
+      shareButton: "Salin Tautan",
+      shareCopied: "Tautan disalin",
+      shareError: "Gagal menyalin tautan",
+      shareAriaLabel: "Salin tautan halaman produk ini",
+      jumpToProfileCta: "Lihat profil sangrai",
+      stickyBarAriaLabel: "Ringkasan pembelian cepat",
       buyOnShopee: "Beli di Shopee",
       shopeeUnavailable: "Tautan Shopee belum tersedia",
       buyOnTokopedia: "Beli di Tokopedia",
@@ -656,6 +734,65 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       notFoundDescription:
         "Produk yang Anda cari mungkin sudah tidak tersedia atau tautannya telah berubah.",
       backToCatalogCta: "Kembali ke Katalog",
+      gallery: {
+        thumbnailsAriaLabel: "Pilihan foto produk",
+        prevAriaLabel: "Foto sebelumnya",
+        nextAriaLabel: "Foto berikutnya",
+        zoomCta: "Perbesar",
+        zoomAriaLabel: "Perbesar foto produk dalam layar penuh",
+        lightboxAriaLabel: "Galeri foto layar penuh",
+        closeLightboxAriaLabel: "Tutup galeri layar penuh",
+      },
+      roasteryProfile: {
+        eyebrow: "PROFIL SANGRAI & KARAKTER",
+        heading: "Karakter Kopi di Setiap Seduhan",
+        roastSpectrumLabel: "Spektrum Sangrai",
+        availableGrindsLabel: "Opsi Gilingan Tersedia",
+        lightRoastTone: "Ringan · Aromatik · Segar",
+        steps: {
+          light: "Light",
+          medium: "Medium",
+          mediumDark: "Medium-Dark",
+          dark: "Dark",
+        },
+      },
+      story: {
+        eyebrow: "CERITA & KARAKTER",
+        highlights: [
+          {
+            title: "Malang Sejak 2013",
+            description:
+              "Disangrai konsisten di roastery kami di Malang sejak 2013.",
+          },
+          {
+            title: "Sangrai Segar Small-Batch",
+            description:
+              "Disangrai terukur dalam batch terkendali dan digiling segar menjelang kirim.",
+          },
+          {
+            title: "Kemasan Rapi & Tersegel",
+            description:
+              "Dikemas dalam kantong kopi food-grade bersegel rapat untuk menjaga aroma.",
+          },
+        ],
+      },
+      productReviews: {
+        eyebrow: "ULASAN VARIAN INI",
+        heading: "Kata Pembeli Varian Ini",
+        countSuffix: "ulasan",
+        viewAllCta: "Lihat Semua Testimoni",
+        emptyTitle: "Belum ada ulasan khusus untuk varian ini.",
+        emptyDescription:
+          "Lihat pengalaman penikmat Kopi Rakyat lainnya dari Shopee, WhatsApp, dan Google di halaman testimoni.",
+        emptyCta: "Lihat Semua Testimoni",
+      },
+      relatedProducts: {
+        eyebrow: "EKSPLORASI LAINNYA",
+        heading: "Varian Kopi Lainnya",
+        subtitle:
+          "Bandingkan karakter sangrai Dampit lainnya dari katalog aktif kami.",
+        viewCatalogCta: "Lihat Semua Katalog",
+      },
     },
     about: {
       metaTitle: "Tentang Kami",
@@ -1233,6 +1370,16 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       subtitle:
         "Available in 100gr, 500gr, and 1000gr bags with Whole Bean, Coarse, Medium, and Fine grind options.",
       filterAll: "All",
+      allRoastsLabel: "All Roasts",
+      categoryFilterAriaLabel: "Filter by coffee category",
+      roastFilterAriaLabel: "Filter by roast level",
+      sortLabel: "Sort by",
+      sortAriaLabel: "Sort coffee catalog",
+      sortOptions: {
+        default: "Default Order",
+        priceAsc: "Lowest Price",
+        priceDesc: "Highest Price",
+      },
       showingProductsPrefix: "Showing",
       showingProductsSuffix: "products",
       startingFrom: "From",
@@ -1255,6 +1402,13 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       grindLabel: "Grind Option",
       grindHelperText:
         "Grind selection serves as your ordering reference on the marketplace and does not change the price.",
+      brewHintLabel: "Best for brew methods",
+      shareButton: "Copy Link",
+      shareCopied: "Link copied",
+      shareError: "Could not copy link",
+      shareAriaLabel: "Copy link to this product page",
+      jumpToProfileCta: "View roast profile",
+      stickyBarAriaLabel: "Quick purchase summary",
       buyOnShopee: "Buy on Shopee",
       shopeeUnavailable: "Shopee link not available yet",
       buyOnTokopedia: "Buy on Tokopedia",
@@ -1263,6 +1417,65 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       notFoundDescription:
         "The coffee you are looking for may no longer be active or the link has changed.",
       backToCatalogCta: "Back to Catalog",
+      gallery: {
+        thumbnailsAriaLabel: "Product photo thumbnails",
+        prevAriaLabel: "Previous photo",
+        nextAriaLabel: "Next photo",
+        zoomCta: "Zoom",
+        zoomAriaLabel: "View product photo in fullscreen",
+        lightboxAriaLabel: "Fullscreen product photo gallery",
+        closeLightboxAriaLabel: "Close fullscreen gallery",
+      },
+      roasteryProfile: {
+        eyebrow: "ROASTERY PROFILE",
+        heading: "Coffee Character in Every Cup",
+        roastSpectrumLabel: "Roast Spectrum",
+        availableGrindsLabel: "Available Grind Options",
+        lightRoastTone: "Light · Aromatic · Crisp",
+        steps: {
+          light: "Light",
+          medium: "Medium",
+          mediumDark: "Medium-Dark",
+          dark: "Dark",
+        },
+      },
+      story: {
+        eyebrow: "STORY & CHARACTER",
+        highlights: [
+          {
+            title: "Malang Since 2013",
+            description:
+              "Consistently roasted at our Malang roastery since 2013.",
+          },
+          {
+            title: "Fresh Small-Batch Roast",
+            description:
+              "Roasted in controlled batches and ground fresh right before dispatch.",
+          },
+          {
+            title: "Sealed Food-Grade Pouch",
+            description:
+              "Packed in tightly sealed food-grade pouches to preserve aroma.",
+          },
+        ],
+      },
+      productReviews: {
+        eyebrow: "REVIEWS FOR THIS VARIANT",
+        heading: "What Buyers Say About This Coffee",
+        countSuffix: "reviews",
+        viewAllCta: "View All Reviews",
+        emptyTitle: "No reviews for this variant yet.",
+        emptyDescription:
+          "Read curated experiences from Kopi Rakyat buyers across Shopee, WhatsApp, and Google on our reviews page.",
+        emptyCta: "Browse All Reviews",
+      },
+      relatedProducts: {
+        eyebrow: "MORE FROM THE ROASTERY",
+        heading: "Explore Other Variants",
+        subtitle:
+          "Discover other freshly roasted Dampit releases from our active catalog.",
+        viewCatalogCta: "View Full Catalog",
+      },
     },
     about: {
       metaTitle: "About Us",

@@ -7,6 +7,7 @@ import { extractRequestContext, writeAdminAuditLog } from "@/lib/audit";
 import { requireAdminAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { consumeAdminRateLimit } from "@/lib/rate-limit";
+import { notifyStorefrontRevalidate } from "@/lib/revalidate-storefront";
 import { deleteProductImage } from "@/lib/storage";
 import {
   deleteProductSchema,
@@ -36,7 +37,9 @@ function mapZodFieldErrors(error: z.ZodError): Record<string, string[]> {
   return result;
 }
 
-function invalidateProductCaches(...slugs: Array<string | undefined>): void {
+async function invalidateProductCaches(
+  ...slugs: Array<string | undefined>
+): Promise<void> {
   revalidateTag("products", { expire: 0 });
   revalidatePath("/id");
   revalidatePath("/en");
@@ -45,8 +48,10 @@ function invalidateProductCaches(...slugs: Array<string | undefined>): void {
   revalidatePath("/admin");
   revalidatePath("/admin/product");
 
-  const uniqueSlugs = new Set(
-    slugs.map((s) => s?.trim()).filter((s): s is string => Boolean(s)),
+  const uniqueSlugs = Array.from(
+    new Set(
+      slugs.map((s) => s?.trim()).filter((s): s is string => Boolean(s)),
+    ),
   );
 
   for (const slug of uniqueSlugs) {
@@ -54,6 +59,11 @@ function invalidateProductCaches(...slugs: Array<string | undefined>): void {
     revalidatePath(`/id/produk/${slug}`);
     revalidatePath(`/en/produk/${slug}`);
   }
+
+  await notifyStorefrontRevalidate({
+    scope: "products",
+    ...(uniqueSlugs.length > 0 ? { slugs: uniqueSlugs } : {}),
+  });
 }
 
 export async function createProductAction(
@@ -155,7 +165,7 @@ export async function createProductAction(
       },
     });
 
-    invalidateProductCaches(created.slug);
+    await invalidateProductCaches(created.slug);
     return { ok: true, data: created };
   } catch (error) {
     if (
@@ -356,7 +366,7 @@ export async function updateProductAction(
       },
     });
 
-    invalidateProductCaches(result.oldSlug, result.updated.slug);
+    await invalidateProductCaches(result.oldSlug, result.updated.slug);
     return { ok: true, data: result.updated };
   } catch (error) {
     if (
@@ -457,7 +467,7 @@ export async function toggleProductStatusAction(
       },
     });
 
-    invalidateProductCaches(updated.slug);
+    await invalidateProductCaches(updated.slug);
     return { ok: true, data: updated };
   } catch (error) {
     if (
@@ -587,7 +597,7 @@ export async function deleteProductAction(
       },
     });
 
-    invalidateProductCaches(deleted.slug);
+    await invalidateProductCaches(deleted.slug);
     return { ok: true, data: { id: deleted.id, slug: deleted.slug } };
   } catch (error) {
     if (

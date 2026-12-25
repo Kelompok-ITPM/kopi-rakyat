@@ -159,6 +159,8 @@ function normalizePathnameForGuard(
   return { ok: true, normalized };
 }
 
+const INTERNAL_REVALIDATE_PATH = "/api/internal/revalidate";
+
 function isAdminPath(normalizedPath: string): boolean {
   return normalizedPath === "/admin" || normalizedPath.startsWith("/admin/");
 }
@@ -167,6 +169,23 @@ function isAuthApiPath(normalizedPath: string): boolean {
   return (
     normalizedPath === "/api/auth" || normalizedPath.startsWith("/api/auth/")
   );
+}
+
+function isInternalApiPath(normalizedPath: string): boolean {
+  return (
+    normalizedPath === "/api/internal" ||
+    normalizedPath.startsWith("/api/internal/")
+  );
+}
+
+function stealthApiNotFoundResponse(request: NextRequest): NextResponse {
+  const response = new NextResponse("Not Found", {
+    status: 404,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+    },
+  });
+  return applyAuthApiSecurityHeaders(response, request);
 }
 
 function hasTwoFactorChallengeCookie(request: NextRequest): boolean {
@@ -225,6 +244,10 @@ export function proxy(request: NextRequest) {
       return applyAuthApiSecurityHeaders(NextResponse.next(), request);
     }
 
+    if (isInternalApiPath(norm)) {
+      return stealthApiNotFoundResponse(request);
+    }
+
     if (!isAdminPath(norm)) {
       return plainErrorResponse(404, "Not Found", "admin", request);
     }
@@ -257,6 +280,17 @@ export function proxy(request: NextRequest) {
   }
 
   // Public surface (:3000)
+  if (
+    norm === INTERNAL_REVALIDATE_PATH &&
+    pathname === INTERNAL_REVALIDATE_PATH
+  ) {
+    return applyAuthApiSecurityHeaders(NextResponse.next(), request);
+  }
+
+  if (isInternalApiPath(norm)) {
+    return stealthApiNotFoundResponse(request);
+  }
+
   if (isAdminPath(norm) || isAuthApiPath(norm)) {
     return plainErrorResponse(404, "Not Found", "public", request);
   }

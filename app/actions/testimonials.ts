@@ -7,6 +7,7 @@ import { extractRequestContext, writeAdminAuditLog } from "@/lib/audit";
 import { requireAdminAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { consumeAdminRateLimit } from "@/lib/rate-limit";
+import { notifyStorefrontRevalidate } from "@/lib/revalidate-storefront";
 import {
   deleteTestimonialSchema,
   testimonialPayloadSchema,
@@ -35,7 +36,9 @@ function mapZodFieldErrors(error: z.ZodError): Record<string, string[]> {
   return result;
 }
 
-function invalidateTestimonialCaches(): void {
+async function invalidateTestimonialCaches(
+  ...productIds: Array<string | null | undefined>
+): Promise<void> {
   revalidateTag("testimonials", { expire: 0 });
   revalidatePath("/id");
   revalidatePath("/en");
@@ -43,6 +46,23 @@ function invalidateTestimonialCaches(): void {
   revalidatePath("/en/review");
   revalidatePath("/admin");
   revalidatePath("/admin/review");
+
+  const uniqueProductIds = Array.from(
+    new Set(
+      productIds
+        .map((id) => id?.trim())
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  for (const productId of uniqueProductIds) {
+    revalidateTag(`product-testimonials:${productId}`, { expire: 0 });
+  }
+
+  await notifyStorefrontRevalidate({
+    scope: "testimonials",
+    ...(uniqueProductIds.length > 0 ? { productIds: uniqueProductIds } : {}),
+  });
 }
 
 async function verifyLinkedProductExists(
@@ -124,7 +144,7 @@ export async function createTestimonialAction(
         productId: data.productId,
         isPublished: data.isPublished,
       },
-      select: { id: true },
+      select: { id: true, productId: true },
     });
 
     await writeAdminAuditLog({
@@ -142,8 +162,8 @@ export async function createTestimonialAction(
       },
     });
 
-    invalidateTestimonialCaches();
-    return { ok: true, data: created };
+    await invalidateTestimonialCaches(created.productId);
+    return { ok: true, data: { id: created.id } };
   } catch (error) {
     console.error("[createTestimonialAction] Error:", error);
     return {
@@ -208,6 +228,15 @@ export async function updateTestimonialAction(
       };
     }
 
+    const existing = await prisma.testimonial.findUnique({
+      where: { id: data.id },
+      select: { id: true, productId: true },
+    });
+
+    if (!existing) {
+      return { ok: false, error: "Testimoni tidak ditemukan." };
+    }
+
     const updated = await prisma.testimonial.update({
       where: { id: data.id },
       data: {
@@ -218,7 +247,7 @@ export async function updateTestimonialAction(
         productId: data.productId,
         isPublished: data.isPublished,
       },
-      select: { id: true },
+      select: { id: true, productId: true },
     });
 
     await writeAdminAuditLog({
@@ -236,8 +265,8 @@ export async function updateTestimonialAction(
       },
     });
 
-    invalidateTestimonialCaches();
-    return { ok: true, data: updated };
+    await invalidateTestimonialCaches(existing.productId, updated.productId);
+    return { ok: true, data: { id: updated.id } };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -301,7 +330,7 @@ export async function toggleTestimonialPublishAction(
     const updated = await prisma.testimonial.update({
       where: { id: parsed.data.id },
       data: { isPublished: parsed.data.isPublished },
-      select: { id: true, isPublished: true },
+      select: { id: true, isPublished: true, productId: true },
     });
 
     await writeAdminAuditLog({
@@ -315,8 +344,11 @@ export async function toggleTestimonialPublishAction(
       metadata: { isPublished: updated.isPublished },
     });
 
-    invalidateTestimonialCaches();
-    return { ok: true, data: updated };
+    await invalidateTestimonialCaches(updated.productId);
+    return {
+      ok: true,
+      data: { id: updated.id, isPublished: updated.isPublished },
+    };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -379,7 +411,7 @@ export async function deleteTestimonialAction(
   try {
     const deleted = await prisma.testimonial.delete({
       where: { id: parsed.data.id },
-      select: { id: true },
+      select: { id: true, productId: true },
     });
 
     await writeAdminAuditLog({
@@ -393,8 +425,8 @@ export async function deleteTestimonialAction(
       metadata: {},
     });
 
-    invalidateTestimonialCaches();
-    return { ok: true, data: deleted };
+    await invalidateTestimonialCaches(deleted.productId);
+    return { ok: true, data: { id: deleted.id } };
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&

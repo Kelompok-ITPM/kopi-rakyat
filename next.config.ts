@@ -159,6 +159,14 @@ const nextConfig: NextConfig = {
         source: "/api/auth/:path*",
         headers: authApiSecurityHeaders,
       },
+      {
+        source: "/api/internal",
+        headers: authApiSecurityHeaders,
+      },
+      {
+        source: "/api/internal/:path*",
+        headers: authApiSecurityHeaders,
+      },
     ];
   },
   turbopack: {

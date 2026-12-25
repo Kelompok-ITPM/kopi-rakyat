@@ -24,5 +24,5 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
 
 export const MAX_IMAGE_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
-export const ADMIN_SESSION_COOKIE_NAME = "kr_admin_session";
-export const ADMIN_SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const ADMIN_COOKIE_PREFIX = "kr_admin";
+export const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours

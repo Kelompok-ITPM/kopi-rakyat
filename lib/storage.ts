@@ -1,10 +1,14 @@
 import "server-only";
 import { v2 as cloudinary } from "cloudinary";
+import { fileTypeFromBuffer } from "file-type";
 import { z } from "zod";
+import { AuditCategory, AuditStatus } from "@/generated/prisma/client";
+import { writeAdminAuditLog } from "@/lib/audit";
+import { MAX_IMAGE_FILE_SIZE_BYTES } from "@/lib/constants";
 import {
-  ALLOWED_IMAGE_MIME_TYPES,
-  MAX_IMAGE_FILE_SIZE_BYTES,
-} from "@/lib/constants";
+  isValidCloudinaryPublicId,
+  validateProductImageUrl,
+} from "@/lib/validators/image-url";
 
 const cloudinaryEnvSchema = z.object({
   CLOUDINARY_CLOUD_NAME: z
@@ -21,13 +25,36 @@ const cloudinaryEnvSchema = z.object({
     .min(1, "CLOUDINARY_API_SECRET belum diatur di .env."),
 });
 
-const ALLOWED_IMAGE_EXTENSIONS = new Set([
-  ".avif",
-  ".webp",
-  ".jpg",
-  ".jpeg",
-  ".png",
+const EXPLICITLY_DANGEROUS_MIMES = new Set([
+  "image/svg+xml",
+  "text/html",
+  "application/javascript",
+  "text/javascript",
+  "application/xml",
+  "text/xml",
+  "application/xhtml+xml",
 ]);
+
+const ALLOWED_DETECTED_IMAGE_MIMES = new Set([
+  "image/avif",
+  "image/webp",
+  "image/jpeg",
+  "image/png",
+]);
+
+const POLYGLOT_MARKUP_REGEX =
+  /<\s*(svg|html|script|iframe|!doctype|\?xml)\b/i;
+
+export interface StorageAuditActor {
+  userId?: string | null;
+  email?: string | null;
+}
+
+export interface ValidatedUploadBuffer {
+  buffer: Buffer;
+  detectedMime: string;
+  sizeBytes: number;
+}
 
 export class StorageError extends Error {
   constructor(message: string) {
@@ -40,7 +67,7 @@ function configureCloudinary(): void {
   const parsed = cloudinaryEnvSchema.safeParse(process.env);
   if (!parsed.success) {
     throw new StorageError(
-      "Konfigurasi Cloudinary belum lengkap di .env. Gunakan URL gambar HTTPS eksternal atau lengkapi kredensial Cloudinary.",
+      "Konfigurasi Cloudinary belum lengkap di .env. Gunakan URL gambar HTTPS yang diizinkan atau lengkapi kredensial Cloudinary.",
     );
   }
 
@@ -52,134 +79,213 @@ function configureCloudinary(): void {
   });
 }
 
-function isPrivateOrLocalHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  if (
-    lower === "localhost" ||
-    lower.endsWith(".localhost") ||
-    lower.endsWith(".local") ||
-    lower === "::1" ||
-    lower === "[::1]"
-  ) {
-    return true;
+export function validateExternalImageUrl(rawUrl: string): string {
+  const result = validateProductImageUrl(rawUrl, { allowLocalBundled: false });
+  if (!result.ok) {
+    throw new StorageError(result.error);
   }
-
-  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(lower);
-  if (ipv4Match) {
-    const [, a, b] = ipv4Match.map(Number);
-    if (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
-    ) {
-      return true;
-    }
-  }
-
-  if (lower.startsWith("[") && (lower.includes("fc") || lower.includes("fd") || lower.includes("fe80"))) {
-    return true;
-  }
-
-  return !lower.includes(".");
+  return result.url;
 }
 
-export function validateExternalImageUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) {
-    throw new StorageError("URL gambar wajib diisi.");
+export async function validateUploadImageFile(
+  file: File,
+  actor?: StorageAuditActor,
+): Promise<ValidatedUploadBuffer> {
+  if (!(file instanceof File) || file.size <= 0) {
+    throw new StorageError("File gambar wajib dipilih.");
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new StorageError("Format URL gambar tidak valid.");
+  const declaredMime = (file.type || "unknown").toLowerCase().trim();
+
+  if (file.size > MAX_IMAGE_FILE_SIZE_BYTES) {
+    await writeAdminAuditLog({
+      actorUserId: actor?.userId ?? null,
+      actorEmail: actor?.email ?? null,
+      action: "SECURITY_INVALID_UPLOAD_BLOCKED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "media_upload",
+      metadata: {
+        declaredMime,
+        detectedMime: "oversized",
+        sizeBytes: file.size,
+      },
+    });
+    throw new StorageError("Ukuran file gambar maksimal 5 MB.");
   }
 
-  if (parsed.protocol !== "https:") {
-    throw new StorageError("URL gambar eksternal harus menggunakan HTTPS.");
+  if (EXPLICITLY_DANGEROUS_MIMES.has(declaredMime)) {
+    await writeAdminAuditLog({
+      actorUserId: actor?.userId ?? null,
+      actorEmail: actor?.email ?? null,
+      action: "SECURITY_INVALID_UPLOAD_BLOCKED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "media_upload",
+      metadata: {
+        declaredMime,
+        detectedMime: "blocked_declared_mime",
+        sizeBytes: file.size,
+      },
+    });
+    throw new StorageError(
+      "Format file berbahaya tidak diizinkan. Gunakan gambar AVIF, WebP, JPEG, atau PNG.",
+    );
   }
 
-  if (parsed.username || parsed.password) {
-    throw new StorageError("URL gambar tidak boleh menyertakan kredensial.");
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  if (buffer.byteLength <= 0 || buffer.byteLength > MAX_IMAGE_FILE_SIZE_BYTES) {
+    await writeAdminAuditLog({
+      actorUserId: actor?.userId ?? null,
+      actorEmail: actor?.email ?? null,
+      action: "SECURITY_INVALID_UPLOAD_BLOCKED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "media_upload",
+      metadata: {
+        declaredMime,
+        detectedMime: "oversized_buffer",
+        sizeBytes: buffer.byteLength,
+      },
+    });
+    throw new StorageError("Ukuran file gambar maksimal 5 MB.");
   }
 
-  if (!parsed.hostname || isPrivateOrLocalHostname(parsed.hostname)) {
-    throw new StorageError("Hostname URL gambar eksternal tidak diizinkan.");
+  const detected = await fileTypeFromBuffer(buffer);
+  if (!detected || !ALLOWED_DETECTED_IMAGE_MIMES.has(detected.mime)) {
+    await writeAdminAuditLog({
+      actorUserId: actor?.userId ?? null,
+      actorEmail: actor?.email ?? null,
+      action: "SECURITY_INVALID_UPLOAD_BLOCKED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "media_upload",
+      metadata: {
+        declaredMime,
+        detectedMime: detected?.mime ?? "unknown",
+        sizeBytes: buffer.byteLength,
+      },
+    });
+    throw new StorageError(
+      "Format file tidak valid atau tidak sesuai dengan isi file. Gunakan gambar AVIF, WebP, JPEG, atau PNG.",
+    );
   }
 
-  const lastSegment = parsed.pathname.split("/").pop() ?? "";
-  const dotIndex = lastSegment.lastIndexOf(".");
-  if (dotIndex !== -1) {
-    const ext = lastSegment.slice(dotIndex).toLowerCase();
-    if (!ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
-      throw new StorageError(
-        "Format gambar harus berupa AVIF, WebP, JPEG, atau PNG.",
-      );
-    }
+  const headText = buffer.subarray(0, 512).toString("utf8").toLowerCase();
+  if (POLYGLOT_MARKUP_REGEX.test(headText)) {
+    await writeAdminAuditLog({
+      actorUserId: actor?.userId ?? null,
+      actorEmail: actor?.email ?? null,
+      action: "SECURITY_INVALID_UPLOAD_BLOCKED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "media_upload",
+      metadata: {
+        declaredMime,
+        detectedMime: "polyglot_markup",
+        sizeBytes: buffer.byteLength,
+      },
+    });
+    throw new StorageError(
+      "Konten file ditolak karena mengandung markup berbahaya.",
+    );
   }
 
-  return parsed.toString();
+  return {
+    buffer,
+    detectedMime: detected.mime,
+    sizeBytes: buffer.byteLength,
+  };
 }
 
 export async function uploadProductImage(
   file: File,
-): Promise<{ url: string; publicId: string }> {
-  if (!(file instanceof File) || file.size === 0) {
-    throw new StorageError("File gambar wajib dipilih.");
-  }
-
-  if (
-    !(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(file.type)
-  ) {
-    throw new StorageError(
-      "Format file tidak didukung. Gunakan gambar AVIF, WebP, JPEG, atau PNG.",
-    );
-  }
-
-  if (file.size > MAX_IMAGE_FILE_SIZE_BYTES) {
-    throw new StorageError("Ukuran file gambar maksimal 5 MB.");
-  }
+  actor?: StorageAuditActor,
+): Promise<{
+  url: string;
+  publicId: string;
+  detectedMime: string;
+  sizeBytes: number;
+}> {
+  const { buffer, detectedMime, sizeBytes } = await validateUploadImageFile(
+    file,
+    actor,
+  );
 
   configureCloudinary();
 
-  const buffer = Buffer.from(await file.arrayBuffer());
+  const uploaded = await new Promise<{ url: string; publicId: string }>(
+    (resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: "kopi-rakyat/products",
+          resource_type: "image",
+          allowed_formats: ["avif", "webp", "jpg", "jpeg", "png"],
+          unique_filename: true,
+          overwrite: false,
+          timeout: 30000,
+        },
+        (error, result) => {
+          if (error || !result?.secure_url || !result?.public_id) {
+            reject(
+              new StorageError(
+                "Gagal mengunggah gambar ke Cloudinary. Silakan coba lagi.",
+              ),
+            );
+            return;
+          }
 
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: "kopi-rakyat/products",
-        resource_type: "image",
-        timeout: 30000,
-      },
-      (error, result) => {
-        if (error || !result?.secure_url || !result?.public_id) {
-          reject(
-            new StorageError(
-              "Gagal mengunggah gambar ke Cloudinary. Silakan coba lagi.",
-            ),
-          );
-          return;
-        }
+          resolve({
+            url: result.secure_url,
+            publicId: result.public_id,
+          });
+        },
+      );
 
-        resolve({
-          url: result.secure_url,
-          publicId: result.public_id,
-        });
-      },
-    );
+      uploadStream.end(buffer);
+    },
+  );
 
-    uploadStream.end(buffer);
-  });
+  if (!isValidCloudinaryPublicId(uploaded.publicId)) {
+    throw new StorageError("Public ID hasil unggahan tidak valid.");
+  }
+
+  const validatedUrl = validateExternalImageUrl(uploaded.url);
+
+  return {
+    url: validatedUrl,
+    publicId: uploaded.publicId,
+    detectedMime,
+    sizeBytes,
+  };
 }
 
-export async function deleteProductImage(publicId: string): Promise<void> {
+export async function deleteProductImage(
+  publicId: string,
+  actor?: StorageAuditActor,
+): Promise<boolean> {
   const trimmed = publicId.trim();
   if (!trimmed) {
-    return;
+    return false;
+  }
+
+  if (!isValidCloudinaryPublicId(trimmed)) {
+    console.warn(
+      "[storage] Memblokir penghapusan publicId di luar prefix yang diizinkan:",
+      trimmed,
+    );
+    await writeAdminAuditLog({
+      actorUserId: actor?.userId ?? null,
+      actorEmail: actor?.email ?? null,
+      action: "SECURITY_INVALID_PUBLIC_ID_BLOCKED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "media",
+      targetId: trimmed.slice(0, 128),
+      metadata: { reason: "invalid_prefix" },
+    });
+    return false;
   }
 
   const parsed = cloudinaryEnvSchema.safeParse(process.env);
@@ -188,13 +294,15 @@ export async function deleteProductImage(publicId: string): Promise<void> {
       "[storage] Melewati penghapusan asset Cloudinary karena kredensial belum diatur:",
       trimmed,
     );
-    return;
+    return false;
   }
 
   try {
     configureCloudinary();
     await cloudinary.uploader.destroy(trimmed, { resource_type: "image" });
+    return true;
   } catch (error) {
     console.error("[storage] Gagal menghapus gambar Cloudinary:", trimmed, error);
+    return false;
   }
 }

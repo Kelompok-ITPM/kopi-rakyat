@@ -2,38 +2,11 @@ import { z } from "zod";
 import { CoffeeSize, ProductCategory } from "@/generated/prisma/enums";
 import { GRIND_OPTIONS, type GrindOption } from "@/lib/constants";
 import { COFFEE_SIZE_ORDER, slugifyProductName } from "@/lib/format";
-
-function isValidHttpsMarketplaceUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return (
-      parsed.protocol === "https:" &&
-      Boolean(parsed.hostname) &&
-      parsed.hostname.includes(".")
-    );
-  } catch {
-    return false;
-  }
-}
-
-function isValidProductImageUrl(value: string): boolean {
-  if (value.startsWith("/images/") && !value.includes("..")) {
-    return value.length > "/images/".length;
-  }
-  try {
-    const parsed = new URL(value);
-    const host = parsed.hostname.toLowerCase();
-    if (parsed.protocol !== "https:" || !host || !host.includes(".")) {
-      return false;
-    }
-    if (host === "localhost" || host.endsWith(".local")) {
-      return false;
-    }
-    return !parsed.username && !parsed.password;
-  } catch {
-    return false;
-  }
-}
+import {
+  isValidCloudinaryPublicId,
+  isValidMarketplaceUrl,
+  validateProductImageUrl,
+} from "@/lib/validators/image-url";
 
 export const productSizeInputSchema = z.object({
   size: z.enum(CoffeeSize),
@@ -50,16 +23,25 @@ export const productImageInputSchema = z.object({
     .string()
     .trim()
     .min(1, "URL gambar wajib diisi.")
-    .refine(
-      isValidProductImageUrl,
-      "URL gambar harus berupa URL HTTPS yang valid atau path /images/.",
-    ),
+    .superRefine((val, ctx) => {
+      const checked = validateProductImageUrl(val, { allowLocalBundled: true });
+      if (!checked.ok) {
+        ctx.addIssue({
+          code: "custom",
+          message: checked.error,
+        });
+      }
+    }),
   publicId: z
     .string()
     .trim()
     .nullable()
     .optional()
-    .transform((val) => (val && val.length > 0 ? val : null)),
+    .transform((val) => (val && val.length > 0 ? val : null))
+    .refine(
+      (val) => val === null || isValidCloudinaryPublicId(val),
+      "Public ID Cloudinary tidak valid (harus berada di folder kopi-rakyat/products/).",
+    ),
   altText: z
     .string()
     .trim()
@@ -111,8 +93,8 @@ export const productPayloadSchema = z
       .trim()
       .min(1, "URL Shopee wajib diisi.")
       .refine(
-        isValidHttpsMarketplaceUrl,
-        "URL Shopee harus berupa tautan https:// yang valid.",
+        (val) => isValidMarketplaceUrl(val, "shopee"),
+        "URL Shopee harus berupa tautan https:// shopee.co.id atau shp.ee yang valid.",
       ),
     tokopediaUrl: z
       .string()
@@ -121,8 +103,8 @@ export const productPayloadSchema = z
       .nullable()
       .transform((val) => (!val || val.length === 0 ? null : val))
       .refine(
-        (val) => val === null || isValidHttpsMarketplaceUrl(val),
-        "URL Tokopedia harus berupa tautan https:// yang valid.",
+        (val) => val === null || isValidMarketplaceUrl(val, "tokopedia"),
+        "URL Tokopedia harus berupa tautan https:// tokopedia.com atau tokopedia.link yang valid.",
       ),
     sizes: z
       .array(productSizeInputSchema)

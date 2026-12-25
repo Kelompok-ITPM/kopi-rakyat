@@ -1,31 +1,90 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
-import { loginAction, type LoginActionState } from "@/app/actions/auth";
+import { authClient } from "@/lib/auth-client";
+import { loginSchema } from "@/lib/validators/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export function LoginForm() {
-  const [state, formAction, isPending] = useActionState<
-    LoginActionState,
-    FormData
-  >(loginAction, null);
-  const [username, setUsername] = useState("");
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
 
-  const usernameId = useId();
+  const emailId = useId();
   const passwordId = useId();
-  const usernameErrorId = useId();
+  const emailErrorId = useId();
   const passwordErrorId = useId();
 
-  const usernameError = state?.fieldErrors?.username?.[0];
-  const passwordError = state?.fieldErrors?.password?.[0];
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setFieldErrors({});
+
+    const parsed = loginSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      const nextErrors: { email?: string; password?: string } = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === "email" && !nextErrors.email) {
+          nextErrors.email = issue.message;
+        } else if (key === "password" && !nextErrors.password) {
+          nextErrors.password = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      setError("Periksa kembali email dan kata sandi Anda.");
+      return;
+    }
+
+    setIsPending(true);
+    try {
+      const result = await authClient.signIn.email({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
+
+      if (result.error) {
+        if (result.error.status === 429) {
+          setError(
+            "Terlalu banyak percobaan masuk. Silakan coba lagi beberapa saat lagi.",
+          );
+        } else {
+          setError("Email atau kata sandi salah.");
+        }
+        return;
+      }
+
+      const data = result.data as { twoFactorRedirect?: boolean } | null;
+      if (data?.twoFactorRedirect) {
+        setError(
+          "Akun memerlukan verifikasi 2FA. Selesaikan tantangan 2FA pada Tahap 4.",
+        );
+        return;
+      }
+
+      router.replace("/admin");
+      router.refresh();
+    } catch {
+      setError("Gagal terhubung ke layanan autentikasi. Silakan coba lagi.");
+    } finally {
+      setIsPending(false);
+    }
+  }
 
   return (
-    <form action={formAction} className="space-y-5" noValidate>
-      {state?.error ? (
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {error ? (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger"
@@ -35,38 +94,38 @@ export function LoginForm() {
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <span>{state.error}</span>
+          <span>{error}</span>
         </div>
       ) : null}
 
       <div className="space-y-2">
         <Label
-          htmlFor={usernameId}
+          htmlFor={emailId}
           className="text-sm font-medium text-copy-primary"
         >
-          Username
+          Email Admin
         </Label>
         <Input
-          id={usernameId}
-          name="username"
-          type="text"
-          autoComplete="username"
-          placeholder="Masukkan username admin"
+          id={emailId}
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="admin@kopirakyat.id"
           required
           disabled={isPending}
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          aria-invalid={Boolean(usernameError)}
-          aria-describedby={usernameError ? usernameErrorId : undefined}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          aria-invalid={Boolean(fieldErrors.email)}
+          aria-describedby={fieldErrors.email ? emailErrorId : undefined}
           className="h-10 rounded-lg border-surface-border bg-surface px-3 text-sm text-copy-primary placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
         />
-        {usernameError ? (
+        {fieldErrors.email ? (
           <p
-            id={usernameErrorId}
+            id={emailErrorId}
             role="alert"
             className="text-xs font-medium text-danger"
           >
-            {usernameError}
+            {fieldErrors.email}
           </p>
         ) : null}
       </div>
@@ -87,8 +146,10 @@ export function LoginForm() {
             placeholder="Masukkan kata sandi"
             required
             disabled={isPending}
-            aria-invalid={Boolean(passwordError)}
-            aria-describedby={passwordError ? passwordErrorId : undefined}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={Boolean(fieldErrors.password)}
+            aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
             className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm text-copy-primary placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
           />
           <button
@@ -108,13 +169,13 @@ export function LoginForm() {
             )}
           </button>
         </div>
-        {passwordError ? (
+        {fieldErrors.password ? (
           <p
             id={passwordErrorId}
             role="alert"
             className="text-xs font-medium text-danger"
           >
-            {passwordError}
+            {fieldErrors.password}
           </p>
         ) : null}
       </div>

@@ -2,9 +2,11 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
-import { Prisma } from "@/generated/prisma/client";
+import { AuditCategory, AuditStatus, Prisma } from "@/generated/prisma/client";
+import { extractRequestContext, writeAdminAuditLog } from "@/lib/audit";
 import { requireAdminAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { consumeAdminRateLimit } from "@/lib/rate-limit";
 import { deleteProductImage } from "@/lib/storage";
 import {
   deleteProductSchema,
@@ -62,6 +64,32 @@ export async function createProductAction(
     return { ok: false, error: auth.error };
   }
 
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "product_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "product",
+      metadata: {
+        limitAction: "product_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
+  }
+
   const parsed = productPayloadSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -112,6 +140,21 @@ export async function createProductAction(
       return product;
     });
 
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "PRODUCT_CREATED",
+      category: AuditCategory.PRODUCT,
+      status: AuditStatus.SUCCESS,
+      targetType: "product",
+      targetId: created.id,
+      metadata: {
+        slug: created.slug,
+        category: data.category,
+        imageCount: data.images.length,
+      },
+    });
+
     invalidateProductCaches(created.slug);
     return { ok: true, data: created };
   } catch (error) {
@@ -140,6 +183,32 @@ export async function updateProductAction(
   const auth = await requireAdminAction();
   if (!auth.ok) {
     return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "product_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "product",
+      metadata: {
+        limitAction: "product_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
   }
 
   const parsed = updateProductSchema.safeParse(input);
@@ -252,10 +321,40 @@ export async function updateProductAction(
     }
 
     if (result.removedPublicIds.length > 0) {
+      const actor = { userId: auth.admin.id, email: auth.admin.email };
       await Promise.allSettled(
-        result.removedPublicIds.map((publicId) => deleteProductImage(publicId)),
+        result.removedPublicIds.map(async (publicId) => {
+          const deletedOk = await deleteProductImage(publicId, actor);
+          if (deletedOk) {
+            await writeAdminAuditLog({
+              actorUserId: auth.admin.id,
+              actorEmail: auth.admin.email,
+              action: "MEDIA_DELETED",
+              category: AuditCategory.MEDIA,
+              status: AuditStatus.SUCCESS,
+              targetType: "media",
+              targetId: publicId,
+              metadata: { publicId },
+            });
+          }
+        }),
       );
     }
+
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "PRODUCT_UPDATED",
+      category: AuditCategory.PRODUCT,
+      status: AuditStatus.SUCCESS,
+      targetType: "product",
+      targetId: result.updated.id,
+      metadata: {
+        slug: result.updated.slug,
+        previousSlug: result.oldSlug,
+        removedImagesCount: result.removedPublicIds.length,
+      },
+    });
 
     invalidateProductCaches(result.oldSlug, result.updated.slug);
     return { ok: true, data: result.updated };
@@ -281,10 +380,43 @@ export async function updateProductAction(
 
 export async function toggleProductStatusAction(
   input: ToggleProductStatusInput,
-): Promise<ProductActionResult<{ id: string; slug: string; isActive: boolean; isFeatured: boolean }>> {
+): Promise<
+  ProductActionResult<{
+    id: string;
+    slug: string;
+    isActive: boolean;
+    isFeatured: boolean;
+  }>
+> {
   const auth = await requireAdminAction();
   if (!auth.ok) {
     return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "product_toggle",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "product",
+      metadata: {
+        limitAction: "product_toggle",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
   }
 
   const parsed = toggleProductStatusSchema.safeParse(input);
@@ -307,6 +439,21 @@ export async function toggleProductStatusAction(
         slug: true,
         isActive: true,
         isFeatured: true,
+      },
+    });
+
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "PRODUCT_STATUS_TOGGLED",
+      category: AuditCategory.PRODUCT,
+      status: AuditStatus.SUCCESS,
+      targetType: "product",
+      targetId: updated.id,
+      metadata: {
+        field,
+        value,
+        slug: updated.slug,
       },
     });
 
@@ -334,6 +481,32 @@ export async function deleteProductAction(
   const auth = await requireAdminAction();
   if (!auth.ok) {
     return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "product_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "product",
+      metadata: {
+        limitAction: "product_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
   }
 
   const parsed = deleteProductSchema.safeParse(input);
@@ -380,10 +553,39 @@ export async function deleteProductAction(
     }
 
     if (deleted.publicIds.length > 0) {
+      const actor = { userId: auth.admin.id, email: auth.admin.email };
       await Promise.allSettled(
-        deleted.publicIds.map((publicId) => deleteProductImage(publicId)),
+        deleted.publicIds.map(async (publicId) => {
+          const deletedOk = await deleteProductImage(publicId, actor);
+          if (deletedOk) {
+            await writeAdminAuditLog({
+              actorUserId: auth.admin.id,
+              actorEmail: auth.admin.email,
+              action: "MEDIA_DELETED",
+              category: AuditCategory.MEDIA,
+              status: AuditStatus.SUCCESS,
+              targetType: "media",
+              targetId: publicId,
+              metadata: { publicId },
+            });
+          }
+        }),
       );
     }
+
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "PRODUCT_DELETED",
+      category: AuditCategory.PRODUCT,
+      status: AuditStatus.SUCCESS,
+      targetType: "product",
+      targetId: deleted.id,
+      metadata: {
+        slug: deleted.slug,
+        deletedImagesCount: deleted.publicIds.length,
+      },
+    });
 
     invalidateProductCaches(deleted.slug);
     return { ok: true, data: { id: deleted.id, slug: deleted.slug } };

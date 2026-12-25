@@ -69,7 +69,11 @@ async function ProtectedAdminShell({ children }: { children: ReactNode }) {
   await connection();
   const session = await requireAdmin();
 
-  return <AdminShell username={session.username}>{children}</AdminShell>;
+  return (
+    <AdminShell username={session.user.name || session.user.email}>
+      {children}
+    </AdminShell>
+  );
 }
 
 export default function AdminProtectedLayout({

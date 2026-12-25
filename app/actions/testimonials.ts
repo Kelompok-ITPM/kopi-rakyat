@@ -2,9 +2,11 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
-import { Prisma } from "@/generated/prisma/client";
+import { AuditCategory, AuditStatus, Prisma } from "@/generated/prisma/client";
+import { extractRequestContext, writeAdminAuditLog } from "@/lib/audit";
 import { requireAdminAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { consumeAdminRateLimit } from "@/lib/rate-limit";
 import {
   deleteTestimonialSchema,
   testimonialPayloadSchema,
@@ -43,7 +45,9 @@ function invalidateTestimonialCaches(): void {
   revalidatePath("/admin/review");
 }
 
-async function verifyLinkedProductExists(productId: string | null): Promise<boolean> {
+async function verifyLinkedProductExists(
+  productId: string | null,
+): Promise<boolean> {
   if (!productId) {
     return true;
   }
@@ -62,6 +66,32 @@ export async function createTestimonialAction(
   const auth = await requireAdminAction();
   if (!auth.ok) {
     return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "testimonial_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial",
+      metadata: {
+        limitAction: "testimonial_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
   }
 
   const parsed = testimonialPayloadSchema.safeParse(input);
@@ -97,6 +127,21 @@ export async function createTestimonialAction(
       select: { id: true },
     });
 
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "TESTIMONIAL_CREATED",
+      category: AuditCategory.TESTIMONIAL,
+      status: AuditStatus.SUCCESS,
+      targetType: "testimonial",
+      targetId: created.id,
+      metadata: {
+        source: data.source,
+        rating: data.rating,
+        isPublished: data.isPublished,
+      },
+    });
+
     invalidateTestimonialCaches();
     return { ok: true, data: created };
   } catch (error) {
@@ -114,6 +159,32 @@ export async function updateTestimonialAction(
   const auth = await requireAdminAction();
   if (!auth.ok) {
     return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "testimonial_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial",
+      metadata: {
+        limitAction: "testimonial_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
   }
 
   const parsed = updateTestimonialSchema.safeParse(input);
@@ -150,6 +221,21 @@ export async function updateTestimonialAction(
       select: { id: true },
     });
 
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "TESTIMONIAL_UPDATED",
+      category: AuditCategory.TESTIMONIAL,
+      status: AuditStatus.SUCCESS,
+      targetType: "testimonial",
+      targetId: updated.id,
+      metadata: {
+        source: data.source,
+        rating: data.rating,
+        isPublished: data.isPublished,
+      },
+    });
+
     invalidateTestimonialCaches();
     return { ok: true, data: updated };
   } catch (error) {
@@ -176,6 +262,32 @@ export async function toggleTestimonialPublishAction(
     return { ok: false, error: auth.error };
   }
 
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "testimonial_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial",
+      metadata: {
+        limitAction: "testimonial_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
+  }
+
   const parsed = toggleTestimonialPublishSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -190,6 +302,17 @@ export async function toggleTestimonialPublishAction(
       where: { id: parsed.data.id },
       data: { isPublished: parsed.data.isPublished },
       select: { id: true, isPublished: true },
+    });
+
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "TESTIMONIAL_PUBLISH_TOGGLED",
+      category: AuditCategory.TESTIMONIAL,
+      status: AuditStatus.SUCCESS,
+      targetType: "testimonial",
+      targetId: updated.id,
+      metadata: { isPublished: updated.isPublished },
     });
 
     invalidateTestimonialCaches();
@@ -218,6 +341,32 @@ export async function deleteTestimonialAction(
     return { ok: false, error: auth.error };
   }
 
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "testimonial_mutation",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial",
+      metadata: {
+        limitAction: "testimonial_mutation",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
+  }
+
   const parsed = deleteTestimonialSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -231,6 +380,17 @@ export async function deleteTestimonialAction(
     const deleted = await prisma.testimonial.delete({
       where: { id: parsed.data.id },
       select: { id: true },
+    });
+
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "TESTIMONIAL_DELETED",
+      category: AuditCategory.TESTIMONIAL,
+      status: AuditStatus.SUCCESS,
+      targetType: "testimonial",
+      targetId: deleted.id,
+      metadata: {},
     });
 
     invalidateTestimonialCaches();

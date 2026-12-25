@@ -18,6 +18,7 @@ export interface AdminDashboardMetrics {
   inactiveProducts: number;
   publishedTestimonials: number;
   totalTestimonials: number;
+  twoFactorEnabled: boolean;
 }
 
 export interface AdminProductSizeItem {
@@ -79,7 +80,7 @@ export interface AdminProductSelectOption {
 }
 
 export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics> {
-  await requireAdmin();
+  const { user } = await requireAdmin();
 
   const [
     activeProducts,
@@ -98,6 +99,7 @@ export async function getAdminDashboardMetrics(): Promise<AdminDashboardMetrics>
     inactiveProducts,
     publishedTestimonials,
     totalTestimonials,
+    twoFactorEnabled: user.twoFactorEnabled,
   };
 }
 

@@ -43,7 +43,7 @@ const ALLOWED_DETECTED_IMAGE_MIMES = new Set([
 ]);
 
 const POLYGLOT_MARKUP_REGEX =
-  /<\s*(svg|html|script|iframe|!doctype|\?xml)\b/i;
+  /<\s*(?:svg|html|script|iframe|!doctype|\?xml)\b/i;
 
 export interface StorageAuditActor {
   userId?: string | null;
@@ -172,8 +172,8 @@ export async function validateUploadImageFile(
     );
   }
 
-  const headText = buffer.subarray(0, 512).toString("utf8").toLowerCase();
-  if (POLYGLOT_MARKUP_REGEX.test(headText)) {
+  const fullLatin1 = buffer.toString("latin1");
+  if (POLYGLOT_MARKUP_REGEX.test(fullLatin1)) {
     await writeAdminAuditLog({
       actorUserId: actor?.userId ?? null,
       actorEmail: actor?.email ?? null,

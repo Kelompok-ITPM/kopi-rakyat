@@ -9,6 +9,7 @@ import {
   isAdminSurface,
   type AdminSessionContext,
 } from "@/lib/auth";
+import { strongPasswordSchema } from "@/lib/validators/auth";
 
 let cachedHandler: ReturnType<typeof toNextJsHandler> | undefined;
 
@@ -407,6 +408,105 @@ export async function GET(request: Request): Promise<Response> {
   return response;
 }
 
+const AUTH_ERROR_RESPONSE_HEADERS = {
+  "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "no-store, no-cache, must-revalidate, private",
+  Pragma: "no-cache",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "X-Robots-Tag": "noindex, nofollow, noarchive",
+} as const;
+
+type ChangePasswordGuardResult =
+  | {
+      ok: true;
+      forwardBodyText: string;
+      revokeOtherSessions: boolean;
+      bodyRewritten: boolean;
+    }
+  | {
+      ok: false;
+      reason:
+        | "weak_password_policy"
+        | "same_as_current_password"
+        | "invalid_json_body";
+      message: string;
+    };
+
+function validateDirectChangePasswordPayload(
+  bodyText: string,
+): ChangePasswordGuardResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(bodyText);
+  } catch {
+    return {
+      ok: false,
+      reason: "invalid_json_body",
+      message: "Format permintaan penggantian kata sandi tidak valid.",
+    };
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {
+      ok: false,
+      reason: "invalid_json_body",
+      message: "Format permintaan penggantian kata sandi tidak valid.",
+    };
+  }
+
+  const record = parsed as Record<string, unknown>;
+  const currentPassword = record.currentPassword;
+  const newPassword = record.newPassword;
+
+  if (typeof newPassword !== "string") {
+    return {
+      ok: false,
+      reason: "weak_password_policy",
+      message: "Kata sandi baru wajib diisi.",
+    };
+  }
+
+  const passwordCheck = strongPasswordSchema.safeParse(newPassword);
+  if (!passwordCheck.success) {
+    return {
+      ok: false,
+      reason: "weak_password_policy",
+      message:
+        passwordCheck.error.issues[0]?.message ??
+        "Kata sandi terlalu lemah. Gunakan kombinasi huruf dengan angka atau simbol (minimal 12 karakter).",
+    };
+  }
+
+  if (typeof currentPassword === "string" && newPassword === currentPassword) {
+    return {
+      ok: false,
+      reason: "same_as_current_password",
+      message: "Kata sandi baru harus berbeda dari kata sandi saat ini.",
+    };
+  }
+
+  if (record.revokeOtherSessions === undefined) {
+    return {
+      ok: true,
+      forwardBodyText: JSON.stringify({
+        ...record,
+        revokeOtherSessions: true,
+      }),
+      revokeOtherSessions: true,
+      bodyRewritten: true,
+    };
+  }
+
+  return {
+    ok: true,
+    forwardBodyText: bodyText,
+    revokeOtherSessions: Boolean(record.revokeOtherSessions),
+    bodyRewritten: false,
+  };
+}
+
 export async function POST(request: Request): Promise<Response> {
   if (!isAdminSurface()) {
     return new Response("Not Found", {
@@ -418,19 +518,53 @@ export async function POST(request: Request): Promise<Response> {
   const subpath = getAuthSubpath(request.url);
   const sanitizedHeaders = buildSanitizedHeaders(request.headers);
   const bodyText = await request.text();
-  const { submittedEmail, revokeOtherSessions } = extractSafePostFields(
-    subpath,
-    bodyText,
-  );
+  const safeFields = extractSafePostFields(subpath, bodyText);
 
   const preSession = PRE_SESSION_AUDIT_PATHS.has(subpath)
     ? await getAdminSession(sanitizedHeaders)
     : null;
 
+  let forwardBodyText = bodyText;
+  let effectiveRevokeOtherSessions = safeFields.revokeOtherSessions;
+
+  if (subpath === "/change-password") {
+    const guard = validateDirectChangePasswordPayload(bodyText);
+    if (!guard.ok) {
+      await writeAdminAuditLog({
+        actorUserId: preSession?.user.id ?? null,
+        actorEmail: preSession?.user.email ?? null,
+        action: "SECURITY_PASSWORD_CHANGE_FAILED",
+        category: AuditCategory.SECURITY,
+        status: AuditStatus.FAILURE,
+        targetType: "user",
+        targetId: preSession?.user.id ?? null,
+        metadata: { reason: guard.reason },
+        requestHeaders: sanitizedHeaders,
+      });
+
+      return new Response(
+        JSON.stringify({
+          code: "WEAK_PASSWORD",
+          message: guard.message,
+        }),
+        {
+          status: 400,
+          headers: AUTH_ERROR_RESPONSE_HEADERS,
+        },
+      );
+    }
+
+    forwardBodyText = guard.forwardBodyText;
+    effectiveRevokeOtherSessions = guard.revokeOtherSessions;
+    if (guard.bodyRewritten) {
+      sanitizedHeaders.delete("content-length");
+    }
+  }
+
   const sanitizedRequest = new Request(request.url, {
     method: "POST",
     headers: sanitizedHeaders,
-    body: bodyText.length > 0 ? bodyText : undefined,
+    body: forwardBodyText.length > 0 ? forwardBodyText : undefined,
   });
 
   const response = await getAuthHandler().POST(sanitizedRequest);
@@ -440,8 +574,8 @@ export async function POST(request: Request): Promise<Response> {
     response,
     sanitizedHeaders,
     preSession,
-    submittedEmail,
-    revokeOtherSessions,
+    submittedEmail: safeFields.submittedEmail,
+    revokeOtherSessions: effectiveRevokeOtherSessions,
   });
 
   return response;

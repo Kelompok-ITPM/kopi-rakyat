@@ -71,13 +71,16 @@ function buildAdminCsp(request: NextRequest): string {
   return directives.join("; ");
 }
 
-function applyBaseSecurityHeaders(response: NextResponse): void {
+function applyBaseSecurityHeaders(
+  response: NextResponse,
+  request: NextRequest,
+): void {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
   );
-  if (isProd) {
+  if (isProd && isHttpsRequest(request)) {
     response.headers.set(
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains",
@@ -85,8 +88,11 @@ function applyBaseSecurityHeaders(response: NextResponse): void {
   }
 }
 
-function applyPublicSecurityHeaders(response: NextResponse): NextResponse {
-  applyBaseSecurityHeaders(response);
+function applyPublicSecurityHeaders(
+  response: NextResponse,
+  request: NextRequest,
+): NextResponse {
+  applyBaseSecurityHeaders(response, request);
   response.headers.set("X-Frame-Options", "SAMEORIGIN");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
@@ -96,9 +102,10 @@ function applyPublicSecurityHeaders(response: NextResponse): NextResponse {
 
 function applyAdminPageSecurityHeaders(
   response: NextResponse,
+  request: NextRequest,
   cspValue?: string,
 ): NextResponse {
-  applyBaseSecurityHeaders(response);
+  applyBaseSecurityHeaders(response, request);
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "same-origin");
   response.headers.set(
@@ -115,8 +122,11 @@ function applyAdminPageSecurityHeaders(
   return response;
 }
 
-function applyAuthApiSecurityHeaders(response: NextResponse): NextResponse {
-  applyBaseSecurityHeaders(response);
+function applyAuthApiSecurityHeaders(
+  response: NextResponse,
+  request: NextRequest,
+): NextResponse {
+  applyBaseSecurityHeaders(response, request);
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set(
@@ -170,6 +180,7 @@ function plainErrorResponse(
   status: 400 | 404,
   body: string,
   surface: "public" | "admin",
+  request: NextRequest,
 ): NextResponse {
   const response = new NextResponse(body, {
     status,
@@ -179,8 +190,8 @@ function plainErrorResponse(
     },
   });
   return surface === "admin"
-    ? applyAdminPageSecurityHeaders(response)
-    : applyPublicSecurityHeaders(response);
+    ? applyAdminPageSecurityHeaders(response, request)
+    : applyPublicSecurityHeaders(response, request);
 }
 
 export function proxy(request: NextRequest) {
@@ -196,7 +207,7 @@ export function proxy(request: NextRequest) {
 
   const normalizedResult = normalizePathnameForGuard(rawPathname);
   if (!normalizedResult.ok) {
-    return plainErrorResponse(400, "Bad Request", surface);
+    return plainErrorResponse(400, "Bad Request", surface, request);
   }
 
   const norm = normalizedResult.normalized;
@@ -207,15 +218,15 @@ export function proxy(request: NextRequest) {
       const redirectResp = NextResponse.redirect(
         new URL("/admin", request.url),
       );
-      return applyAdminPageSecurityHeaders(redirectResp, adminCsp);
+      return applyAdminPageSecurityHeaders(redirectResp, request, adminCsp);
     }
 
     if (isAuthApiPath(norm)) {
-      return applyAuthApiSecurityHeaders(NextResponse.next());
+      return applyAuthApiSecurityHeaders(NextResponse.next(), request);
     }
 
     if (!isAdminPath(norm)) {
-      return plainErrorResponse(404, "Not Found", "admin");
+      return plainErrorResponse(404, "Not Found", "admin", request);
     }
 
     const isLoginRoute =
@@ -232,29 +243,29 @@ export function proxy(request: NextRequest) {
         const redirectResp = NextResponse.redirect(
           new URL("/admin/login", request.url),
         );
-        return applyAdminPageSecurityHeaders(redirectResp, adminCsp);
+        return applyAdminPageSecurityHeaders(redirectResp, request, adminCsp);
       }
     } else if (!isLoginRoute && !sessionCookie) {
       const redirectResp = NextResponse.redirect(
         new URL("/admin/login", request.url),
       );
-      return applyAdminPageSecurityHeaders(redirectResp, adminCsp);
+      return applyAdminPageSecurityHeaders(redirectResp, request, adminCsp);
     }
 
     const response = NextResponse.next();
-    return applyAdminPageSecurityHeaders(response, adminCsp);
+    return applyAdminPageSecurityHeaders(response, request, adminCsp);
   }
 
   // Public surface (:3000)
   if (isAdminPath(norm) || isAuthApiPath(norm)) {
-    return plainErrorResponse(404, "Not Found", "public");
+    return plainErrorResponse(404, "Not Found", "public", request);
   }
 
   const segments = pathname.split("/").filter(Boolean);
   const firstSegment = segments[0] ?? "";
 
   if (isValidLocale(firstSegment)) {
-    return applyPublicSecurityHeaders(NextResponse.next());
+    return applyPublicSecurityHeaders(NextResponse.next(), request);
   }
 
   const targetPath =
@@ -262,7 +273,7 @@ export function proxy(request: NextRequest) {
   const redirectResp = NextResponse.redirect(
     new URL(`${targetPath}${search}`, request.url),
   );
-  return applyPublicSecurityHeaders(redirectResp);
+  return applyPublicSecurityHeaders(redirectResp, request);
 }
 
 export const config = {

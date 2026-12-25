@@ -11,7 +11,10 @@ const allowedImageRemotePatterns = Array.from(getAllowedImageDomains()).map(
   }),
 );
 
-const hstsHeader = isProd
+const isHttpsProd =
+  isProd && (process.env.BETTER_AUTH_URL ?? "").trim().startsWith("https://");
+
+const hstsHeader = isHttpsProd
   ? [
       {
         key: "Strict-Transport-Security",
@@ -124,7 +127,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   skipTrailingSlashRedirect: true,
   experimental: {
-    agentFeedback: true,
+    agentFeedback: process.env.NODE_ENV === "development",
     serverActions: {
       bodySizeLimit: "6mb",
     },

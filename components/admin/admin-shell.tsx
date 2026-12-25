@@ -15,6 +15,7 @@ import {
   LogOut,
   Menu,
   MessageSquareQuote,
+  ShieldCheck,
   Store,
   User,
 } from "lucide-react";
@@ -25,7 +26,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { cn } from "@/lib/utils";
 
 interface AdminShellProps {
-  username: string;
+  adminName: string;
+  adminEmail: string;
   children: ReactNode;
 }
 
@@ -50,6 +52,11 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     label: "Testimoni",
     href: "/admin/review",
     icon: MessageSquareQuote,
+  },
+  {
+    label: "Keamanan",
+    href: "/admin/security",
+    icon: ShieldCheck,
   },
 ] as const;
 
@@ -234,7 +241,11 @@ function AdminNavList({ pathname, collapsed = false, onNavigate }: AdminNavListP
   );
 }
 
-export function AdminShell({ username, children }: AdminShellProps) {
+export function AdminShell({
+  adminName,
+  adminEmail,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = useSyncExternalStore(
@@ -248,6 +259,12 @@ export function AdminShell({ username, children }: AdminShellProps) {
   }, []);
 
   const currentSectionTitle = getSectionTitle(pathname);
+  const showSeparateEmail =
+    Boolean(adminEmail) &&
+    adminEmail.trim().toLowerCase() !== adminName.trim().toLowerCase();
+  const collapsedAdminTooltip = showSeparateEmail
+    ? `Admin aktif: ${adminName} (${adminEmail})`
+    : `Admin aktif: ${adminName}`;
 
   const handleToggleSidebar = () => {
     setSidebarCollapsedPreference(!collapsed);
@@ -305,13 +322,13 @@ export function AdminShell({ username, children }: AdminShellProps) {
           {collapsed ? (
             <button
               type="button"
-              aria-label={`Admin aktif: ${username}`}
+              aria-label={collapsedAdminTooltip}
               className="group relative mx-auto flex size-10 cursor-default items-center justify-center rounded-xl bg-surface-muted/70 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground">
                 <User className="size-4" strokeWidth={1.75} aria-hidden="true" />
               </span>
-              <CollapsedTooltip label={`Admin aktif: ${username}`} />
+              <CollapsedTooltip label={collapsedAdminTooltip} />
             </button>
           ) : (
             <div className="flex items-center gap-3 rounded-xl bg-surface-muted/70 px-3 py-2.5">
@@ -320,7 +337,10 @@ export function AdminShell({ username, children }: AdminShellProps) {
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-copy-muted">Admin aktif</p>
-                <p className="truncate text-sm font-semibold text-copy-primary">{username}</p>
+                <p className="truncate text-sm font-semibold text-copy-primary">{adminName}</p>
+                {showSeparateEmail ? (
+                  <p className="truncate text-[11px] text-copy-muted">{adminEmail}</p>
+                ) : null}
               </div>
             </div>
           )}
@@ -368,7 +388,10 @@ export function AdminShell({ username, children }: AdminShellProps) {
                     </div>
                     <div className="min-w-0">
                       <p className="text-[11px] font-medium text-copy-muted">Admin aktif</p>
-                      <p className="truncate text-sm font-semibold text-copy-primary">{username}</p>
+                      <p className="truncate text-sm font-semibold text-copy-primary">{adminName}</p>
+                      {showSeparateEmail ? (
+                        <p className="truncate text-[11px] text-copy-muted">{adminEmail}</p>
+                      ) : null}
                     </div>
                   </div>
                 </div>

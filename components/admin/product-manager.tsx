@@ -2,6 +2,7 @@
 
 import {
   useId,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -19,9 +20,12 @@ import {
   Loader2,
   Pencil,
   Plus,
+  RotateCcw,
+  Search,
   Star,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import {
   createProductAction,
@@ -221,8 +225,73 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
   );
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [featuredFilter, setFeaturedFilter] = useState<string>("ALL");
+
   const formIdPrefix = useId();
   const activeCount = initialProducts.filter((p) => p.isActive).length;
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    categoryFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    featuredFilter !== "ALL";
+
+  const filteredProducts = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    return initialProducts.filter((product) => {
+      if (categoryFilter !== "ALL" && product.category !== categoryFilter) {
+        return false;
+      }
+
+      if (statusFilter === "ACTIVE" && !product.isActive) {
+        return false;
+      }
+      if (statusFilter === "INACTIVE" && product.isActive) {
+        return false;
+      }
+
+      if (featuredFilter === "FEATURED" && !product.isFeatured) {
+        return false;
+      }
+      if (featuredFilter === "STANDARD" && product.isFeatured) {
+        return false;
+      }
+
+      if (normalizedQuery) {
+        const haystack = [
+          product.name,
+          product.slug,
+          product.origin,
+          product.roastLevel,
+          product.notes,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(normalizedQuery)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [
+    initialProducts,
+    searchQuery,
+    categoryFilter,
+    statusFilter,
+    featuredFilter,
+  ]);
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setCategoryFilter("ALL");
+    setStatusFilter("ALL");
+    setFeaturedFilter("ALL");
+  };
 
   const openCreateDialog = () => {
     setForm(createEmptyFormState());
@@ -607,7 +676,7 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
           <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
             <Coffee className="size-6" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <h2 className="mt-4 text-base font-semibold text-copy-primary">
+          <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
             Belum ada produk. Tambahkan produk kopi pertama Anda.
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
@@ -626,29 +695,186 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface">
-          <Table>
-            <TableHeader className="bg-surface-muted/70">
-              <TableRow className="border-surface-border hover:bg-transparent">
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Produk
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Harga Ukuran
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Status
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Unggulan
-                </TableHead>
-                <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {initialProducts.map((product) => {
+        <div className="space-y-4">
+          {/* Quick Search & Filter Toolbar */}
+          <div className="space-y-3 rounded-2xl border border-surface-border bg-surface p-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+              <div className="relative md:col-span-5">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-copy-muted"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama, slug, origin, roast, catatan rasa..."
+                  aria-label="Cari produk"
+                  className="h-10 rounded-xl border-surface-border bg-base/50 pl-9 pr-9 text-sm"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Hapus pencarian produk"
+                    className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted hover:bg-surface-muted hover:text-copy-primary"
+                  >
+                    <X
+                      className="size-3.5"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="md:col-span-3">
+                <Select
+                  value={categoryFilter}
+                  onValueChange={setCategoryFilter}
+                >
+                  <SelectTrigger
+                    aria-label="Filter kategori produk"
+                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
+                  >
+                    <SelectValue placeholder="Semua Kategori" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Kategori</SelectItem>
+                    {COFFEE_CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="md:col-span-2">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger
+                    aria-label="Filter status produk"
+                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
+                  >
+                    <SelectValue placeholder="Semua Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Status</SelectItem>
+                    <SelectItem value="ACTIVE">Aktif</SelectItem>
+                    <SelectItem value="INACTIVE">Nonaktif</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="md:col-span-2">
+                <Select
+                  value={featuredFilter}
+                  onValueChange={setFeaturedFilter}
+                >
+                  <SelectTrigger
+                    aria-label="Filter produk unggulan"
+                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
+                  >
+                    <SelectValue placeholder="Semua Unggulan" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Unggulan</SelectItem>
+                    <SelectItem value="FEATURED">Unggulan</SelectItem>
+                    <SelectItem value="STANDARD">Biasa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <p className="text-xs font-medium text-copy-muted tabular-nums">
+                Menampilkan{" "}
+                <span className="font-semibold text-copy-primary">
+                  {filteredProducts.length}
+                </span>{" "}
+                dari{" "}
+                <span className="font-semibold text-copy-primary">
+                  {initialProducts.length}
+                </span>{" "}
+                produk
+              </p>
+
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="h-8 rounded-xl border-surface-border bg-surface px-3 text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                >
+                  <RotateCcw
+                    className="size-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Reset Filter</span>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {filteredProducts.length === 0 ? (
+            <div className="rounded-2xl border border-surface-border bg-surface px-6 py-14 text-center">
+              <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
+                <Search
+                  className="size-5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </div>
+              <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
+                Tidak ada produk yang cocok dengan filter
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
+                Ubah kata kunci pencarian atau atur ulang filter kategori,
+                status, dan unggulan untuk melihat produk lainnya.
+              </p>
+              <div className="mt-5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleResetFilters}
+                  className="h-10 rounded-xl border-surface-border bg-surface px-4 text-sm font-semibold text-copy-primary hover:bg-surface-muted"
+                >
+                  <RotateCcw
+                    className="size-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Reset Filter</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface">
+              <Table>
+                <TableHeader className="bg-surface-muted/70">
+                  <TableRow className="border-surface-border hover:bg-transparent">
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Produk
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Harga Ukuran
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Status
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Unggulan
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Aksi
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredProducts.map((product) => {
                 const primaryImage = product.images[0] ?? null;
                 const availableSizes = product.sizes.filter(
                   (size) => size.isAvailable,
@@ -830,6 +1056,8 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
               })}
             </TableBody>
           </Table>
+        </div>
+          )}
         </div>
       )}
 
@@ -1288,11 +1516,12 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
               <section className="space-y-4 rounded-2xl border border-surface-border bg-surface p-5">
                 <div>
                   <h3 className="text-sm font-bold text-copy-primary">
-                    5. Media Produk (Cloudinary / URL HTTPS)
+                    5. Media Produk (Cloudinary / URL HTTPS Tepercaya)
                   </h3>
                   <p className="text-xs text-copy-muted">
                     Unggah file gambar (AVIF, WebP, JPG, PNG maksimal 5 MB) ke
-                    Cloudinary atau tempel tautan gambar HTTPS eksternal.
+                    Cloudinary atau tempel tautan HTTPS dari domain gambar
+                    tepercaya (mis. res.cloudinary.com).
                   </p>
                 </div>
 
@@ -1307,6 +1536,9 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                       />
                       <span>Unggah File ke Cloudinary</span>
                     </div>
+                    <p className="text-[11px] text-copy-muted">
+                      Format AVIF, WebP, JPG, atau PNG (maks. 5 MB).
+                    </p>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -1353,8 +1585,11 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span>Atau Tempel URL HTTPS</span>
+                      <span>Atau Tempel URL HTTPS Tepercaya</span>
                     </div>
+                    <p className="text-[11px] text-copy-muted">
+                      Hanya domain HTTPS tepercaya (seperti res.cloudinary.com).
+                    </p>
                     <div className="flex gap-2">
                       <Input
                         type="url"
@@ -1522,7 +1757,7 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
       >
         <AlertDialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-bold text-copy-primary">
+            <AlertDialogTitle className="text-[1rem] font-bold text-copy-primary">
               Hapus Produk?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-sm text-copy-muted">

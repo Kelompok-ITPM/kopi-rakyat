@@ -2,6 +2,7 @@
 
 import {
   useId,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -16,8 +17,11 @@ import {
   MessageSquareQuote,
   Pencil,
   Plus,
+  RotateCcw,
+  Search,
   Star,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   createTestimonialAction,
@@ -139,6 +143,11 @@ export function ReviewManager({
     useState<AdminTestimonialItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
+  const [ratingFilter, setRatingFilter] = useState<string>("ALL");
+  const [publishFilter, setPublishFilter] = useState<string>("ALL");
+
   const formIdPrefix = useId();
   const ratingRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -146,6 +155,67 @@ export function ReviewManager({
     (item) => item.isPublished,
   ).length;
   const draftCount = initialTestimonials.length - publishedCount;
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" ||
+    sourceFilter !== "ALL" ||
+    ratingFilter !== "ALL" ||
+    publishFilter !== "ALL";
+
+  const filteredTestimonials = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    return initialTestimonials.filter((item) => {
+      if (sourceFilter !== "ALL" && item.source !== sourceFilter) {
+        return false;
+      }
+
+      if (ratingFilter === "5" && item.rating !== 5) {
+        return false;
+      }
+      if (ratingFilter === "4" && item.rating !== 4) {
+        return false;
+      }
+      if (ratingFilter === "1-3" && item.rating > 3) {
+        return false;
+      }
+
+      if (publishFilter === "PUBLISHED" && !item.isPublished) {
+        return false;
+      }
+      if (publishFilter === "HIDDEN" && item.isPublished) {
+        return false;
+      }
+
+      if (normalizedQuery) {
+        const haystack = [
+          item.authorName,
+          item.content,
+          item.product?.name ?? "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(normalizedQuery)) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [
+    initialTestimonials,
+    searchQuery,
+    sourceFilter,
+    ratingFilter,
+    publishFilter,
+  ]);
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setSourceFilter("ALL");
+    setRatingFilter("ALL");
+    setPublishFilter("ALL");
+  };
 
   const openCreateDialog = () => {
     setForm(createEmptyReviewState());
@@ -379,7 +449,7 @@ export function ReviewManager({
               aria-hidden="true"
             />
           </div>
-          <h2 className="mt-4 text-base font-semibold text-copy-primary">
+          <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
             Belum ada testimoni terkurasi.
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
@@ -398,29 +468,181 @@ export function ReviewManager({
           </div>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface">
-          <Table>
-            <TableHeader className="bg-surface-muted/70">
-              <TableRow className="border-surface-border hover:bg-transparent">
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Pelanggan &amp; Sumber
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Rating
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Ulasan
-                </TableHead>
-                <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Status
-                </TableHead>
-                <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {initialTestimonials.map((item) => {
+        <div className="space-y-4">
+          {/* Quick Search & Filter Toolbar */}
+          <div className="space-y-3 rounded-2xl border border-surface-border bg-surface p-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+              <div className="relative md:col-span-5">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-copy-muted"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama pelanggan, isi ulasan, produk terkait..."
+                  aria-label="Cari testimoni"
+                  className="h-10 rounded-xl border-surface-border bg-base/50 pl-9 pr-9 text-sm"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Hapus pencarian testimoni"
+                    className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted hover:bg-surface-muted hover:text-copy-primary"
+                  >
+                    <X
+                      className="size-3.5"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="md:col-span-3">
+                <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                  <SelectTrigger
+                    aria-label="Filter sumber testimoni"
+                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
+                  >
+                    <SelectValue placeholder="Semua Sumber" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Sumber</SelectItem>
+                    {TESTIMONIAL_SOURCES.map((source) => (
+                      <SelectItem key={source} value={source}>
+                        {source}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="md:col-span-2">
+                <Select value={ratingFilter} onValueChange={setRatingFilter}>
+                  <SelectTrigger
+                    aria-label="Filter rating testimoni"
+                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
+                  >
+                    <SelectValue placeholder="Semua Rating" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Rating</SelectItem>
+                    <SelectItem value="5">5 Bintang</SelectItem>
+                    <SelectItem value="4">4 Bintang</SelectItem>
+                    <SelectItem value="1-3">1–3 Bintang</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="md:col-span-2">
+                <Select value={publishFilter} onValueChange={setPublishFilter}>
+                  <SelectTrigger
+                    aria-label="Filter status publikasi testimoni"
+                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
+                  >
+                    <SelectValue placeholder="Semua Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Status</SelectItem>
+                    <SelectItem value="PUBLISHED">Dipublikasikan</SelectItem>
+                    <SelectItem value="HIDDEN">Disembunyikan</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <p className="text-xs font-medium text-copy-muted tabular-nums">
+                Menampilkan{" "}
+                <span className="font-semibold text-copy-primary">
+                  {filteredTestimonials.length}
+                </span>{" "}
+                dari{" "}
+                <span className="font-semibold text-copy-primary">
+                  {initialTestimonials.length}
+                </span>{" "}
+                testimoni
+              </p>
+
+              {hasActiveFilters ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="h-8 rounded-xl border-surface-border bg-surface px-3 text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                >
+                  <RotateCcw
+                    className="size-3.5"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Reset Filter</span>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          {filteredTestimonials.length === 0 ? (
+            <div className="rounded-2xl border border-surface-border bg-surface px-6 py-14 text-center">
+              <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
+                <Search
+                  className="size-5"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </div>
+              <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
+                Tidak ada testimoni yang cocok dengan filter
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
+                Coba ubah kata kunci pencarian atau atur ulang filter sumber,
+                rating, dan status publikasi.
+              </p>
+              <div className="mt-5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleResetFilters}
+                  className="h-10 rounded-xl border-surface-border bg-surface px-4 text-sm font-semibold text-copy-primary hover:bg-surface-muted"
+                >
+                  <RotateCcw
+                    className="size-4"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Reset Filter</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface">
+              <Table>
+                <TableHeader className="bg-surface-muted/70">
+                  <TableRow className="border-surface-border hover:bg-transparent">
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Pelanggan &amp; Sumber
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Rating
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Ulasan
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Status
+                    </TableHead>
+                    <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-copy-muted">
+                      Aksi
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTestimonials.map((item) => {
                 const toggling = pendingToggleId === item.id;
 
                 return (
@@ -551,6 +773,8 @@ export function ReviewManager({
               })}
             </TableBody>
           </Table>
+        </div>
+          )}
         </div>
       )}
 
@@ -853,7 +1077,7 @@ export function ReviewManager({
       >
         <AlertDialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-base font-bold text-copy-primary">
+            <AlertDialogTitle className="text-[1rem] font-bold text-copy-primary">
               Hapus Testimoni?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-sm text-copy-muted">

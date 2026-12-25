@@ -39,9 +39,8 @@ function AdminShellSkeleton() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="flex h-16 items-center justify-between border-b border-surface-border bg-surface px-4 sm:px-6">
+        <header className="flex h-16 items-center border-b border-surface-border bg-surface px-4 sm:px-6">
           <div className="h-5 w-32 animate-pulse rounded-lg bg-surface-muted" />
-          <div className="h-8 w-28 animate-pulse rounded-lg bg-surface-muted" />
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
           <div className="space-y-6">
@@ -70,7 +69,10 @@ async function ProtectedAdminShell({ children }: { children: ReactNode }) {
   const session = await requireAdmin();
 
   return (
-    <AdminShell username={session.user.name || session.user.email}>
+    <AdminShell
+      adminName={session.user.name || session.user.email}
+      adminEmail={session.user.email}
+    >
       {children}
     </AdminShell>
   );

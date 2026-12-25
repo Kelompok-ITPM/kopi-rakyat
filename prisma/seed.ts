@@ -2,6 +2,7 @@ import "dotenv/config";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { hashPassword } from "better-auth/crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { z } from "zod";
 import {
@@ -10,7 +11,6 @@ import {
   ProductCategory,
   TestimonialSource,
 } from "../generated/prisma/client";
-import { hashPassword } from "../lib/password";
 
 const seedEnvSchema = z.object({
   DATABASE_URL: z
@@ -21,13 +21,19 @@ const seedEnvSchema = z.object({
       (value) => value.startsWith("mysql://") || value.startsWith("mariadb://"),
       "DATABASE_URL harus menggunakan skema mysql:// atau mariadb://.",
     ),
-  SEED_ADMIN_USERNAME: z
+  SEED_ADMIN_EMAIL: z
     .string()
     .trim()
-    .min(3, "SEED_ADMIN_USERNAME wajib diisi (minimal 3 karakter)."),
+    .pipe(z.email("SEED_ADMIN_EMAIL harus berupa alamat email yang valid."))
+    .transform((value) => value.toLowerCase()),
+  SEED_ADMIN_NAME: z
+    .string()
+    .trim()
+    .min(2, "SEED_ADMIN_NAME wajib diisi (minimal 2 karakter)."),
   SEED_ADMIN_PASSWORD: z
     .string()
-    .min(8, "SEED_ADMIN_PASSWORD wajib diisi (minimal 8 karakter)."),
+    .min(12, "SEED_ADMIN_PASSWORD wajib diisi (minimal 12 karakter).")
+    .max(128, "SEED_ADMIN_PASSWORD maksimal 128 karakter."),
   CLOUDINARY_CLOUD_NAME: z
     .string()
     .trim()
@@ -416,18 +422,76 @@ async function main() {
       });
     }
 
-    const passwordHash = await hashPassword(env.SEED_ADMIN_PASSWORD);
-    await prisma.adminUser.upsert({
-      where: { username: env.SEED_ADMIN_USERNAME },
-      update: { passwordHash },
-      create: {
-        username: env.SEED_ADMIN_USERNAME,
-        passwordHash,
-      },
+    const forceResetPassword = process.env.SEED_FORCE_RESET_PASSWORD === "true";
+    const existingAdmin = await prisma.user.findUnique({
+      where: { email: env.SEED_ADMIN_EMAIL },
+      select: { id: true },
     });
 
+    let adminActionSummary: string;
+
+    if (!existingAdmin) {
+      const hashedPassword = await hashPassword(env.SEED_ADMIN_PASSWORD);
+      await prisma.$transaction(async (tx) => {
+        const createdUser = await tx.user.create({
+          data: {
+            email: env.SEED_ADMIN_EMAIL,
+            name: env.SEED_ADMIN_NAME,
+            emailVerified: true,
+            twoFactorEnabled: false,
+          },
+          select: { id: true },
+        });
+
+        await tx.account.create({
+          data: {
+            userId: createdUser.id,
+            accountId: createdUser.id,
+            providerId: "credential",
+            password: hashedPassword,
+          },
+        });
+      });
+      adminActionSummary = `dibuat baru (${env.SEED_ADMIN_EMAIL})`;
+    } else {
+      await prisma.user.update({
+        where: { id: existingAdmin.id },
+        data: { name: env.SEED_ADMIN_NAME },
+      });
+
+      const existingCredential = await prisma.account.findFirst({
+        where: {
+          userId: existingAdmin.id,
+          providerId: "credential",
+        },
+        select: { id: true },
+      });
+
+      if (!existingCredential) {
+        const hashedPassword = await hashPassword(env.SEED_ADMIN_PASSWORD);
+        await prisma.account.create({
+          data: {
+            userId: existingAdmin.id,
+            accountId: existingAdmin.id,
+            providerId: "credential",
+            password: hashedPassword,
+          },
+        });
+        adminActionSummary = `nama diperbarui & akun credential dibuat (${env.SEED_ADMIN_EMAIL})`;
+      } else if (forceResetPassword) {
+        const hashedPassword = await hashPassword(env.SEED_ADMIN_PASSWORD);
+        await prisma.account.update({
+          where: { id: existingCredential.id },
+          data: { password: hashedPassword },
+        });
+        adminActionSummary = `nama & password di-reset paksa (${env.SEED_ADMIN_EMAIL})`;
+      } else {
+        adminActionSummary = `eksisting dipertahankan tanpa menimpa password (${env.SEED_ADMIN_EMAIL})`;
+      }
+    }
+
     console.log(
-      `Seed selesai: ${SEED_PRODUCTS.length} produk, ${SEED_TESTIMONIALS.length} testimoni, admin "${env.SEED_ADMIN_USERNAME}".`,
+      `Seed selesai: ${SEED_PRODUCTS.length} produk, ${SEED_TESTIMONIALS.length} testimoni, admin ${adminActionSummary}.`,
     );
   } finally {
     await prisma.$disconnect();

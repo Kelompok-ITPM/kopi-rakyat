@@ -24,11 +24,7 @@ function createPrismaClient(): PrismaClient {
 
 function getPrismaClient(): PrismaClient {
   if (!globalForPrisma.__kopiRakyatPrisma) {
-    const client = createPrismaClient();
-    if (process.env.NODE_ENV !== "production") {
-      globalForPrisma.__kopiRakyatPrisma = client;
-    }
-    return client;
+    globalForPrisma.__kopiRakyatPrisma = createPrismaClient();
   }
 
   return globalForPrisma.__kopiRakyatPrisma;

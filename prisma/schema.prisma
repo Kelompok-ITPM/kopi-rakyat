@@ -91,23 +91,149 @@ model Testimonial {
   @@index([productId])
 }
 
-model AdminUser {
-  id           String         @id @default(cuid())
-  username     String         @unique
-  passwordHash String
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  sessions     AdminSession[]
+enum AuditCategory {
+  AUTH
+  SECURITY
+  PRODUCT
+  TESTIMONIAL
+  MEDIA
 }
 
-model AdminSession {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  adminId   String
-  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  createdAt DateTime  @default(now())
+enum AuditStatus {
+  SUCCESS
+  FAILURE
+  BLOCKED
+}
 
+// ============================================================================
+// Better Auth Core + TwoFactor + DB RateLimit (MariaDB utf8mb4 safe)
+// ============================================================================
+
+model User {
+  id               String          @id @default(cuid()) @db.VarChar(191)
+  name             String          @db.VarChar(255)
+  email            String          @unique @db.VarChar(255)
+  emailVerified    Boolean         @default(false)
+  image            String?         @db.Text
+  twoFactorEnabled Boolean?        @default(false)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  sessions   Session[]
+  accounts   Account[]
+  twofactors TwoFactor[]
+  auditLogs  AdminAuditLog[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  expiresAt DateTime
+  token     String   @unique @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?  @db.VarChar(64)
+  userAgent String?  @db.VarChar(512)
+  userId    String   @db.VarChar(191)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
   @@index([expiresAt])
-  @@index([adminId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid()) @db.VarChar(191)
+  accountId             String    @db.VarChar(191)
+  providerId            String    @db.VarChar(191)
+  userId                String    @db.VarChar(191)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @db.Text
+  refreshToken          String?   @db.Text
+  idToken               String?   @db.Text
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?   @db.Text
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id @default(cuid()) @db.VarChar(191)
+  identifier String   @db.VarChar(255)
+  value      String   @db.Text
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@index([expiresAt])
+  @@map("verification")
+}
+
+model TwoFactor {
+  id                      String    @id @default(cuid()) @db.VarChar(191)
+  secret                  String    @db.Text
+  backupCodes             String    @db.Text
+  userId                  String    @db.VarChar(191)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("two_factor")
+}
+
+model RateLimit {
+  id          String @id @default(cuid()) @db.VarChar(191)
+  key         String @unique @db.VarChar(191)
+  count       Int
+  lastRequest BigInt
+
+  @@index([lastRequest])
+  @@map("rate_limit")
+}
+
+// ============================================================================
+// Admin Mutation Rate Limit & Forensic Audit Log
+// ============================================================================
+
+model AdminActionRateLimit {
+  key    String  @id @db.VarChar(191)
+  points Int     @default(0)
+  expire BigInt?
+
+  @@index([expire])
+  @@map("admin_action_rate_limit")
+}
+
+model AdminAuditLog {
+  id          String        @id @default(cuid()) @db.VarChar(191)
+  actorUserId String?       @db.VarChar(191)
+  actorUser   User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorEmail  String?       @db.VarChar(255)
+  action      String        @db.VarChar(64)
+  category    AuditCategory
+  status      AuditStatus
+  targetType  String?       @db.VarChar(48)
+  targetId    String?       @db.VarChar(128)
+  ipAddress   String?       @db.VarChar(64)
+  userAgent   String?       @db.VarChar(512)
+  metadata    Json?
+  createdAt   DateTime      @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@map("admin_audit_log")
 }

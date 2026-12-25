@@ -259,3 +259,76 @@ export async function getPublicProductBySlug(
     sizes: sortedSizes,
   };
 }
+
+export async function getRelatedPublicProducts(
+  excludeSlug: string,
+  preferredCategory?: ProductCategory,
+  limit = 3,
+): Promise<PublicProductCard[]> {
+  "use cache";
+  cacheTag("products");
+
+  const normalizedExcludeSlug = excludeSlug.trim();
+  const safeLimit =
+    typeof limit === "number" && Number.isFinite(limit)
+      ? Math.max(1, Math.min(Math.floor(limit), 8))
+      : 3;
+
+  const validPreferredCategory =
+    preferredCategory &&
+    (COFFEE_CATEGORIES as readonly string[]).includes(preferredCategory)
+      ? preferredCategory
+      : undefined;
+
+  const baseWhere = {
+    isActive: true,
+    ...(normalizedExcludeSlug ? { slug: { not: normalizedExcludeSlug } } : {}),
+  };
+
+  if (!validPreferredCategory) {
+    const rows = await prisma.product.findMany({
+      where: baseWhere,
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      take: safeLimit,
+      select: publicCardSelect,
+    });
+
+    return rows.map(mapProductCard);
+  }
+
+  const sameCategory = await prisma.product.findMany({
+    where: {
+      ...baseWhere,
+      category: validPreferredCategory,
+    },
+    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+    take: safeLimit,
+    select: publicCardSelect,
+  });
+
+  if (sameCategory.length >= safeLimit) {
+    return sameCategory.map(mapProductCard);
+  }
+
+  const excludedIds = sameCategory.map((item) => item.id);
+  const fallback = await prisma.product.findMany({
+    where: {
+      ...baseWhere,
+      ...(excludedIds.length > 0 ? { id: { notIn: excludedIds } } : {}),
+    },
+    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+    take: safeLimit - sameCategory.length,
+    select: publicCardSelect,
+  });
+
+  const seen = new Set<string>();
+  const combined = [...sameCategory, ...fallback].filter((item) => {
+    if (seen.has(item.id)) {
+      return false;
+    }
+    seen.add(item.id);
+    return true;
+  });
+
+  return combined.slice(0, safeLimit).map(mapProductCard);
+}

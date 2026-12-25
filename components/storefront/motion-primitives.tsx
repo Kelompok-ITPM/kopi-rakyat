@@ -6,6 +6,12 @@ import { Star } from "lucide-react";
 
 export const ROASTERY_EASE = [0.16, 1, 0.3, 1] as const;
 
+export const ROASTERY_SCROLL_SPRING = {
+  stiffness: 180,
+  damping: 28,
+  mass: 0.35,
+} as const;
+
 export const ROASTERY_VIEWPORT = {
   once: true,
   amount: "some" as const,

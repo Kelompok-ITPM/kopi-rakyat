@@ -40,7 +40,7 @@ export async function generateMetadata({
 
 function NavbarFallback() {
   return (
-    <header className="sticky top-0 z-40 h-16 border-b border-surface-border bg-base/95 backdrop-blur-sm md:h-20">
+    <header className="sticky top-0 z-40 h-16 border-b border-surface-border bg-base/98 md:h-20 md:bg-base/95 md:backdrop-blur-sm">
       <div className="flex h-full w-full items-center justify-between px-4 sm:px-6 lg:px-10 xl:px-12">
         <div className="h-10 w-20 rounded-lg bg-surface-muted md:h-12 md:w-24 lg:h-14 lg:w-28" />
         <div className="hidden h-5 w-80 rounded-lg bg-surface-muted md:block" />

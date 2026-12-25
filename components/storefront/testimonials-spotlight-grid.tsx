@@ -456,7 +456,7 @@ export function TestimonialsSpotlightGrid({
         <div className="rounded-3xl border border-surface-border bg-surface-muted/75 p-7 sm:p-9">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-xl space-y-1.5">
-              <h2 className="text-xl font-bold tracking-[-0.02em] text-copy-primary sm:text-2xl">
+              <h2 className="font-display text-xl font-semibold tracking-[-0.015em] text-copy-primary sm:text-2xl">
                 {copy.ctaHeading}
               </h2>
               <p className="text-sm leading-relaxed text-copy-muted">

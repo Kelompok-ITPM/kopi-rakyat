@@ -183,7 +183,7 @@ export default async function ReviewPage({ params }: ReviewPageProps) {
     <section className="overflow-x-clip bg-base py-14 sm:py-16 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <EditorialReveal className="mx-auto max-w-2xl pb-8 text-center sm:pb-10">
-          <h1 className="text-balance text-3xl font-bold tracking-[-0.025em] text-copy-primary sm:text-4xl lg:text-[2.5rem]">
+          <h1 className="text-balance font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
             {reviews.title}
           </h1>
           <p className="mx-auto mt-3.5 max-w-xl text-sm leading-relaxed text-copy-muted sm:text-[1rem]">

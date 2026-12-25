@@ -25,11 +25,11 @@ export default function ProductNotFound() {
           <Coffee className="size-6" strokeWidth={1.75} aria-hidden="true" />
         </div>
 
-        <h1 className="mt-5 text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl">
+        <h1 className="mt-5 font-display text-display-section font-semibold leading-[1.14] tracking-[-0.02em] text-copy-primary">
           {copy.notFoundTitle}
         </h1>
 
-        <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-base">
+        <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">
           {copy.notFoundDescription}
         </p>
 

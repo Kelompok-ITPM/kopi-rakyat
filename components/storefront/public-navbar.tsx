@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check, ChevronDown, Globe, Menu } from "lucide-react";
+import { useHomeScrollState } from "@/components/storefront/home-scroll-store";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -65,6 +66,7 @@ interface LanguageSwitcherProps {
   pathname: string;
   nav: Dictionary["nav"];
   compact?: boolean;
+  isStudio?: boolean;
 }
 
 function LanguageSwitcher({
@@ -72,6 +74,7 @@ function LanguageSwitcher({
   pathname,
   nav,
   compact = false,
+  isStudio = false,
 }: LanguageSwitcherProps) {
   const activeLabel = compact
     ? nav.languages[locale].short
@@ -84,26 +87,38 @@ function LanguageSwitcher({
           type="button"
           aria-label={nav.languageSwitcherAriaLabel}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-surface text-copy-primary transition-colors duration-150 ease-out hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-            compact ? "h-9 px-2.5 text-xs font-semibold" : "h-9 px-3 text-sm font-medium",
+            "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2",
+            compact
+              ? "min-h-11 px-3 text-xs font-semibold"
+              : "h-9 px-3 text-sm font-medium",
+            isStudio
+              ? "border-studio-border-strong bg-studio-elevated/75 text-studio-foreground hover:bg-studio-elevated focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio"
+              : "border-surface-border bg-surface text-copy-primary hover:bg-surface-muted focus-visible:ring-brand",
           )}
         >
           {!compact && (
             <Globe
-              className="size-4 shrink-0 text-copy-muted"
+              className={cn(
+                "size-4 shrink-0 transition-colors duration-200",
+                isStudio ? "text-studio-muted" : "text-copy-muted",
+              )}
               strokeWidth={1.75}
               aria-hidden="true"
             />
           )}
           <span>{activeLabel}</span>
           <ChevronDown
-            className="size-3.5 shrink-0 text-copy-muted"
+            className={cn(
+              "size-3.5 shrink-0 transition-colors duration-200",
+              isStudio ? "text-studio-muted" : "text-copy-muted",
+            )}
             strokeWidth={1.75}
             aria-hidden="true"
           />
         </button>
       </DropdownMenuTrigger>
 
+      {/* Dropdown content stays Light Roastery for effortless scanning */}
       <DropdownMenuContent
         align="end"
         sideOffset={6}
@@ -154,7 +169,12 @@ function LanguageSwitcher({
 
 export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
   const pathname = usePathname() || localePath(locale);
+  const { navbarZone } = useHomeScrollState();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
+  const isHomeRoute = LOCALES.some((l) => normalizedPathname === `/${l}`);
+  const isStudioVisual = isHomeRoute && navbarZone !== "cream";
 
   const homeHref = localePath(locale);
   const navItems: readonly NavItem[] = [
@@ -167,8 +187,24 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
 
   const closeMobileMenu = () => setMobileOpen(false);
 
+  const headerClasses = isHomeRoute
+    ? cn(
+        "fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,color] duration-300 ease-out motion-reduce:transition-none",
+        navbarZone === "studio-top" &&
+          "border-b border-transparent bg-transparent text-studio-foreground",
+        navbarZone === "studio-scrolled" &&
+          "border-b border-transparent bg-gradient-to-b from-studio/92 via-studio/65 to-transparent text-studio-foreground",
+        navbarZone === "cream" &&
+          "border-b border-surface-border bg-base/98 text-copy-primary md:bg-base/95 md:backdrop-blur-sm",
+      )
+    : "sticky top-0 z-40 border-b border-surface-border bg-base/98 text-copy-primary md:bg-base/95 md:backdrop-blur-sm";
+
+  const logoFocusClass = isStudioVisual
+    ? "focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio"
+    : "focus-visible:ring-brand";
+
   return (
-    <header className="sticky top-0 z-40 border-b border-surface-border bg-base/95 backdrop-blur-sm">
+    <header className={headerClasses}>
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
         {/* Desktop 3-Zone Header (>= 768px) */}
         <div className="hidden h-20 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center md:gap-4">
@@ -176,7 +212,10 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
             <Link
               href={homeHref}
               aria-label={nav.logoAriaLabel}
-              className="inline-flex items-center rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className={cn(
+                "inline-flex items-center rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2",
+                logoFocusClass,
+              )}
             >
               <Image
                 src="/images/logo.png"
@@ -184,7 +223,10 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 width={185}
                 height={108}
                 priority
-                className="h-12 w-auto object-contain lg:h-14"
+                className={cn(
+                  "h-12 w-auto object-contain transition-[filter] duration-300 motion-reduce:transition-none lg:h-14",
+                  isStudioVisual && "brightness-0 invert",
+                )}
               />
             </Link>
           </div>
@@ -192,7 +234,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
           <nav aria-label={nav.mainNavAriaLabel} className="justify-self-center">
             <ul className="flex items-center gap-1 lg:gap-2">
               {navItems.map((item) => {
-                const active = isRouteActive(pathname, item, locale);
+                const active = isRouteActive(normalizedPathname, item, locale);
 
                 return (
                   <li key={item.key}>
@@ -200,10 +242,20 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "inline-flex items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                        active
-                          ? "bg-surface-muted/80 font-semibold text-brand"
-                          : "font-medium text-copy-muted hover:bg-surface-muted/50 hover:text-copy-primary",
+                        "inline-flex items-center rounded-xl px-3 py-2 text-sm transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2",
+                        isStudioVisual
+                          ? cn(
+                              "focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio",
+                              active
+                                ? "bg-studio-elevated/85 font-semibold text-studio-foreground"
+                                : "font-medium text-studio-foreground/85 hover:bg-studio-elevated/60 hover:text-studio-foreground",
+                            )
+                          : cn(
+                              "focus-visible:ring-brand",
+                              active
+                                ? "bg-surface-muted/80 font-semibold text-brand"
+                                : "font-medium text-copy-muted hover:bg-surface-muted/50 hover:text-copy-primary",
+                            ),
                       )}
                     >
                       {item.label}
@@ -219,6 +271,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
               locale={locale}
               pathname={pathname}
               nav={nav}
+              isStudio={isStudioVisual}
             />
           </div>
         </div>
@@ -233,7 +286,12 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                   variant="ghost"
                   size="icon"
                   aria-label={nav.openMenuAriaLabel}
-                  className="size-10 rounded-xl text-copy-primary hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-brand"
+                  className={cn(
+                    "min-h-11 min-w-11 size-11 rounded-xl focus-visible:ring-2",
+                    isStudioVisual
+                      ? "border border-studio-border-strong bg-studio-elevated/75 text-studio-foreground hover:bg-studio-elevated hover:text-studio-foreground focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio"
+                      : "text-copy-primary hover:bg-surface-muted focus-visible:ring-brand",
+                  )}
                 >
                   <Menu
                     className="size-5"
@@ -243,6 +301,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 </Button>
               </SheetTrigger>
 
+              {/* Mobile drawer stays Light Roastery for effortless scanning */}
               <SheetContent
                 side="left"
                 className="flex w-72 flex-col gap-0 border-r border-surface-border bg-base p-0 text-copy-primary"
@@ -271,7 +330,11 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 >
                   <ul className="space-y-1">
                     {navItems.map((item) => {
-                      const active = isRouteActive(pathname, item, locale);
+                      const active = isRouteActive(
+                        normalizedPathname,
+                        item,
+                        locale,
+                      );
 
                       return (
                         <li key={item.key}>
@@ -281,7 +344,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                             onNavigate={closeMobileMenu}
                             aria-current={active ? "page" : undefined}
                             className={cn(
-                              "flex items-center rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                              "flex min-h-11 items-center rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                               active
                                 ? "bg-surface-muted font-semibold text-brand"
                                 : "font-medium text-copy-muted hover:bg-surface-muted/60 hover:text-copy-primary",
@@ -302,7 +365,10 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
             <Link
               href={homeHref}
               aria-label={nav.logoAriaLabel}
-              className="inline-flex items-center rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className={cn(
+                "inline-flex items-center rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2",
+                logoFocusClass,
+              )}
             >
               <Image
                 src="/images/logo.png"
@@ -310,7 +376,10 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
                 width={185}
                 height={108}
                 priority
-                className="h-10 w-auto object-contain"
+                className={cn(
+                  "h-10 w-auto object-contain transition-[filter] duration-300 motion-reduce:transition-none",
+                  isStudioVisual && "brightness-0 invert",
+                )}
               />
             </Link>
           </div>
@@ -321,6 +390,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
               pathname={pathname}
               nav={nav}
               compact
+              isStudio={isStudioVisual}
             />
           </div>
         </div>

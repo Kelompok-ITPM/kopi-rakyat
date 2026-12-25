@@ -47,10 +47,10 @@ export default async function PolicyOverviewPage({
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
             {policy.eyebrow}
           </p>
-          <h1 className="mt-2.5 text-3xl font-bold tracking-[-0.02em] text-copy-primary sm:text-4xl">
+          <h1 className="mt-2.5 font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
             {overview.title}
           </h1>
-          <p className="mt-3 text-base leading-relaxed text-copy-muted">
+          <p className="mt-3 text-[1rem] leading-relaxed text-copy-muted">
             {overview.subtitle}
           </p>
 
@@ -63,11 +63,11 @@ export default async function PolicyOverviewPage({
               key={section.title}
               className="rounded-2xl border border-surface-border bg-surface p-6 sm:p-8"
             >
-              <h2 className="text-xl font-bold tracking-[-0.01em] text-copy-primary">
+              <h2 className="font-display text-xl font-semibold tracking-[-0.015em] text-copy-primary sm:text-2xl">
                 {section.title}
               </h2>
 
-              <div className="mt-3 space-y-3 text-base leading-relaxed text-copy-muted">
+              <div className="mt-3 space-y-3 text-[1rem] leading-relaxed text-copy-muted">
                 {section.paragraphs.map((paragraph) => (
                   <p key={paragraph}>{paragraph}</p>
                 ))}
@@ -109,7 +109,7 @@ export default async function PolicyOverviewPage({
                     aria-hidden="true"
                   />
                 </span>
-                <h3 className="mt-4 text-base font-semibold text-copy-primary">
+                <h3 className="mt-4 text-[1rem] font-semibold text-copy-primary">
                   {overview.refundCard.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-copy-muted">
@@ -138,7 +138,7 @@ export default async function PolicyOverviewPage({
                     aria-hidden="true"
                   />
                 </span>
-                <h3 className="mt-4 text-base font-semibold text-copy-primary">
+                <h3 className="mt-4 text-[1rem] font-semibold text-copy-primary">
                   {overview.shippingCard.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-copy-muted">

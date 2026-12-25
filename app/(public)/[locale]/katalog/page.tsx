@@ -134,7 +134,7 @@ export default async function CatalogPage({ params }: CatalogPageProps) {
     <section className="bg-base py-12 sm:py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <EditorialReveal className="max-w-2xl pb-8 sm:pb-10">
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-copy-primary sm:text-4xl">
+          <h1 className="font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
             {catalog.title}
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-copy-muted sm:text-[1rem]">

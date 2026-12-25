@@ -52,7 +52,7 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
             <div className="lg:col-span-7">
-              <h1 className="text-3xl font-bold tracking-[-0.025em] text-copy-primary sm:text-4xl lg:text-[2.75rem] lg:leading-[1.12]">
+              <h1 className="font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
                 {about.heading}
               </h1>
 
@@ -95,7 +95,7 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
       <section className="border-y border-surface-border bg-surface-muted py-14 sm:py-16 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl">
+            <h2 className="font-display text-display-section font-semibold leading-[1.14] tracking-[-0.02em] text-copy-primary">
               {about.craftHeading}
             </h2>
             <p className="mt-3 max-w-prose text-[1rem] leading-relaxed text-copy-muted">
@@ -144,7 +144,7 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
           <div className="rounded-2xl border border-surface-border bg-surface p-7 sm:p-10 lg:p-12">
             <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-prose space-y-3">
-                <h2 className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl">
+                <h2 className="font-display text-display-section font-semibold leading-[1.14] tracking-[-0.02em] text-copy-primary">
                   {about.closingHeading}
                 </h2>
                 <p className="text-[1rem] leading-relaxed text-copy-muted">

@@ -38,6 +38,7 @@ export interface PublicProductCard {
   origin: string;
   roastLevel: string;
   notes: string;
+  grindOptions: GrindOption[];
   isFeatured: boolean;
   startingPrice: number | null;
   availableSizes: CoffeeSizeLabel[];
@@ -46,7 +47,6 @@ export interface PublicProductCard {
 
 export interface PublicProductDetail extends PublicProductCard {
   description: string;
-  grindOptions: GrindOption[];
   shopeeUrl: string;
   tokopediaUrl: string | null;
   images: PublicProductImage[];
@@ -68,6 +68,7 @@ const publicCardSelect = {
   origin: true,
   roastLevel: true,
   notes: true,
+  grindOptions: true,
   isFeatured: true,
   sizes: {
     where: { isAvailable: true },
@@ -94,6 +95,7 @@ function mapProductCard(row: {
   origin: string;
   roastLevel: string;
   notes: string;
+  grindOptions: unknown;
   isFeatured: boolean;
   sizes: Array<{ size: CoffeeSize; price: number }>;
   images: PublicProductImage[];
@@ -108,6 +110,7 @@ function mapProductCard(row: {
     origin: row.origin,
     roastLevel: row.roastLevel,
     notes: row.notes,
+    grindOptions: parseGrindOptions(row.grindOptions),
     isFeatured: row.isFeatured,
     startingPrice: computeStartingPrice(sortedSizes),
     availableSizes: sortedSizes.map((item) => item.label),

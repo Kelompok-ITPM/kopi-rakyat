@@ -172,7 +172,7 @@ async function ProductDetailContent({
 
             {/* Product Title */}
             <div>
-              <h1 className="text-2xl font-bold tracking-[-0.02em] text-copy-primary sm:text-3xl lg:text-[2.125rem] lg:leading-[1.15]">
+              <h1 className="font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
                 {product.name}
               </h1>
             </div>
@@ -203,7 +203,7 @@ async function ProductDetailContent({
 
             {/* Product Description */}
             <div className="border-t border-surface-border pt-6">
-              <h2 className="text-base font-semibold text-copy-primary">
+              <h2 className="font-display text-xl font-semibold tracking-[-0.015em] text-copy-primary">
                 {copy.descriptionHeading}
               </h2>
 

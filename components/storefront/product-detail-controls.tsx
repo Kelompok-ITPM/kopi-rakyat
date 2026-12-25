@@ -257,7 +257,7 @@ export function ProductDetailControls({
                 {selectedGrind ? ` · ${selectedGrind}` : ""}
               </p>
             ) : null}
-            <p className="truncate text-base font-bold text-copy-primary tabular-nums">
+            <p className="truncate text-[1rem] font-bold text-copy-primary tabular-nums">
               {formattedPrice}
             </p>
           </div>

@@ -40,10 +40,10 @@ export default async function PolicyRefundPage({
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent">
             {policy.eyebrow}
           </p>
-          <h1 className="mt-2.5 text-3xl font-bold tracking-[-0.02em] text-copy-primary sm:text-4xl">
+          <h1 className="mt-2.5 font-display text-display-page font-semibold leading-[1.12] tracking-[-0.02em] text-copy-primary">
             {refund.title}
           </h1>
-          <p className="mt-3 text-base leading-relaxed text-copy-muted">
+          <p className="mt-3 text-[1rem] leading-relaxed text-copy-muted">
             {refund.subtitle}
           </p>
 
@@ -62,11 +62,11 @@ export default async function PolicyRefundPage({
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-bold tracking-[-0.01em] text-copy-primary sm:text-xl">
+                  <h2 className="font-display text-lg font-semibold tracking-[-0.015em] text-copy-primary sm:text-xl">
                     {section.title}
                   </h2>
 
-                  <div className="mt-3 space-y-3 text-base leading-relaxed text-copy-muted">
+                  <div className="mt-3 space-y-3 text-[1rem] leading-relaxed text-copy-muted">
                     {section.paragraphs.map((paragraph) => (
                       <p key={paragraph}>{paragraph}</p>
                     ))}

@@ -21,6 +21,20 @@
   --color-success: #2E6B47;
   --color-danger: #B4342D;
 
+  /* Studio Dark Chapter Surface Tokens (Home Editorial Studio Chapters Only — Not Dark Mode) */
+  --color-studio: #1C1613;
+  --color-studio-elevated: #261F1B;
+  --color-studio-foreground: #FAF7F2;
+  --color-studio-muted: #C4B7AA;
+  --color-studio-border: #3B302A;
+  --color-studio-border-strong: #78685C;
+
+  /* Fluid Display Typography Scale */
+  --text-display-hero: clamp(2.25rem, 1.45rem + 3.2vw, 4.25rem);
+  --text-display-chapter: clamp(1.875rem, 1.3rem + 2.2vw, 3.25rem);
+  --text-display-section: clamp(1.625rem, 1.25rem + 1.4vw, 2.5rem);
+  --text-display-page: clamp(1.75rem, 1.3rem + 1.7vw, 2.75rem);
+
   /* shadcn/ui Base Variables mapped to Semantic Tokens */
   --background: var(--color-base);
   --foreground: var(--color-copy-primary);
@@ -60,6 +74,14 @@
   --color-success: #2E6B47;
   --color-danger: #B4342D;
 
+  /* Studio Dark Chapter Surface Tokens */
+  --color-studio: #1C1613;
+  --color-studio-elevated: #261F1B;
+  --color-studio-foreground: #FAF7F2;
+  --color-studio-muted: #C4B7AA;
+  --color-studio-border: #3B302A;
+  --color-studio-border-strong: #78685C;
+
   /* shadcn/ui Semantic Aliases */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -81,9 +103,16 @@
   --color-ring: var(--ring);
 
   /* Typography */
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Fluid Display Scale */
+  --text-display-hero: clamp(2.25rem, 1.45rem + 3.2vw, 4.25rem);
+  --text-display-chapter: clamp(1.875rem, 1.3rem + 2.2vw, 3.25rem);
+  --text-display-section: clamp(1.625rem, 1.25rem + 1.4vw, 2.5rem);
+  --text-display-page: clamp(1.75rem, 1.3rem + 1.7vw, 2.75rem);
 
   /* Radius Scale */
   --radius-sm: calc(var(--radius) * 0.6);
@@ -109,6 +138,20 @@
     html {
       scroll-behavior: smooth;
     }
+  }
+
+  /* Prevent native CSS smooth scrolling from conflicting with Desktop Lenis interpolation */
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  html.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-stopped {
+    overflow: clip;
   }
 
   body {

@@ -226,8 +226,9 @@ export function LandingTestimonialsWall({
 
   return (
     <section
+      id="chapter-06"
       aria-labelledby="testimonials-preview-heading"
-      className="border-t border-surface-border bg-surface py-16 sm:py-20 lg:py-24"
+      className="scroll-mt-20 border-t border-surface-border bg-surface py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
@@ -263,7 +264,7 @@ export function LandingTestimonialsWall({
 
             <motion.h2
               id="testimonials-preview-heading"
-              className="mt-5 text-balance text-3xl font-bold leading-[1.12] tracking-[-0.025em] text-copy-primary sm:text-[2.25rem]"
+              className="mt-5 text-balance font-display text-display-section font-semibold leading-[1.14] tracking-[-0.02em] text-copy-primary"
               variants={{
                 hidden: { opacity: 0, y: 12 },
                 visible: {

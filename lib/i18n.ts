@@ -89,10 +89,24 @@ export interface Dictionary {
   landing: {
     metaTitle: string;
     metaDescription: string;
+    chapters: {
+      railAriaLabel: string;
+      catalogShortcutLabel: string;
+      catalogShortcutAriaLabel: string;
+      items: readonly {
+        id: string;
+        number: string;
+        label: string;
+        ariaLabel: string;
+      }[];
+    };
     hero: {
+      eyebrow: string;
       title: string;
       subtitle: string;
       cta: string;
+      scrollCue: string;
+      scrollCueAriaLabel: string;
       imageAlt: string;
       collectionTab: string;
       productCta: string;
@@ -104,7 +118,55 @@ export interface Dictionary {
       playAriaLabel: string;
       productImageAltPrefix: string;
     };
+    variantsStage: {
+      eyebrow: string;
+      heading: string;
+      skipToCatalog: string;
+      startingFrom: string;
+      viewProduct: string;
+      exploreCatalog: string;
+      tablistAriaLabel: string;
+      prevAriaLabel: string;
+      nextAriaLabel: string;
+      sizesLabel: string;
+    };
+    storyCurtain: {
+      eyebrow: string;
+      actNavAriaLabel: string;
+    };
+    spectrum: {
+      eyebrow: string;
+      heading: string;
+      subtitle: string;
+      roastGroupLabel: string;
+      grindGroupLabel: string;
+      grindPriceNotice: string;
+      roastStops: Record<
+        "Medium" | "Medium-Dark" | "Dark",
+        {
+          label: string;
+          tone: string;
+          description: string;
+        }
+      >;
+      grindStops: Record<
+        "Biji Utuh" | "Kasar" | "Sedang" | "Halus",
+        {
+          label: string;
+          brewHint: string;
+        }
+      >;
+      resultsPrefix: string;
+      resultsSuffix: string;
+      startingFrom: string;
+      viewProductCta: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      resetCta: string;
+      browseCatalogCta: string;
+    };
     latestDrop: {
+      eyebrow: string;
       heading: string;
       subtitle: string;
       viewAllCta: string;
@@ -344,11 +406,57 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       metaTitle: "Kopi Rakyat — Cafe & Roastery Malang Sejak 2013",
       metaDescription:
         "Kopi sangrai segar dari Dampit, Malang dalam pilihan kemasan 100gr, 500gr, dan 1000gr serta empat tingkat gilingan.",
+      chapters: {
+        railAriaLabel: "Navigasi bab halaman beranda",
+        catalogShortcutLabel: "Katalog",
+        catalogShortcutAriaLabel: "Langsung buka Katalog Kopi Rakyat",
+        items: [
+          {
+            id: "chapter-01",
+            number: "01",
+            label: "Pembuka",
+            ariaLabel: "Bab 01: Pembuka Kopi Rakyat",
+          },
+          {
+            id: "chapter-02",
+            number: "02",
+            label: "Koleksi 5 Varian",
+            ariaLabel: "Bab 02: Koleksi 5 Varian Kopi Dampit",
+          },
+          {
+            id: "chapter-03",
+            number: "03",
+            label: "Dari Dampit ke Cangkir",
+            ariaLabel: "Bab 03: Cerita Dari Dampit ke Cangkir",
+          },
+          {
+            id: "chapter-04",
+            number: "04",
+            label: "Spektrum Sangrai",
+            ariaLabel: "Bab 04: Spektrum Sangrai dan Gilingan",
+          },
+          {
+            id: "chapter-05",
+            number: "05",
+            label: "Rilisan Terbaru",
+            ariaLabel: "Bab 05: Rilisan Terbaru",
+          },
+          {
+            id: "chapter-06",
+            number: "06",
+            label: "Testimoni",
+            ariaLabel: "Bab 06: Testimoni Pelanggan",
+          },
+        ],
+      },
       hero: {
+        eyebrow: "Cafe & Roastery Malang · Sejak 2013",
         title: "Kopi Dampit Sangrai Segar dari Malang",
         subtitle:
           "Kopi Rakyat menyangrai biji pilihan sejak 2013 untuk seduhan rumahan dan kedai kopi.",
         cta: "Jelajahi Katalog",
+        scrollCue: "Gulir untuk Menjelajah",
+        scrollCueAriaLabel: "Gulir ke Koleksi 5 Varian Kopi Dampit",
         imageAlt:
           "Koleksi lima kemasan kopi sangrai Kopi Rakyat Malang dengan latar studio gelap",
         collectionTab: "Semua Koleksi",
@@ -361,7 +469,81 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         playAriaLabel: "Putar pergantian otomatis",
         productImageAltPrefix: "Kemasan kopi sangrai",
       },
+      variantsStage: {
+        eyebrow: "02 / KOLEKSI SANGRAI",
+        heading: "Lima Karakter Kopi Dampit",
+        skipToCatalog: "Lewati ke Katalog",
+        startingFrom: "Mulai",
+        viewProduct: "Lihat Produk",
+        exploreCatalog: "Jelajahi Katalog",
+        tablistAriaLabel: "Pilih varian kopi Kopi Rakyat",
+        prevAriaLabel: "Varian kopi sebelumnya",
+        nextAriaLabel: "Varian kopi berikutnya",
+        sizesLabel: "Kemasan",
+      },
+      storyCurtain: {
+        eyebrow: "03 / DARI DAMPIT KE CANGKIR",
+        actNavAriaLabel: "Pilih tahap perjalanan kopi dari Dampit ke cangkir",
+      },
+      spectrum: {
+        eyebrow: "04 / SPEKTRUM RASA & GILINGAN",
+        heading: "Temukan Karakter Seduhan Anda",
+        subtitle:
+          "Pilih profil sangrai dan tingkat gilingan untuk mencocokkan varian Kopi Rakyat dari katalog aktif kami.",
+        roastGroupLabel: "Profil Sangrai",
+        grindGroupLabel: "Pilihan Gilingan",
+        grindPriceNotice:
+          "Pilihan gilingan hanya sebagai referensi metode seduh dan tidak mengubah harga (harga ditentukan oleh berat kemasan 100gr, 500gr, atau 1000gr).",
+        roastStops: {
+          Medium: {
+            label: "Medium",
+            tone: "Cerah · Bersih · Manis Alami",
+            description:
+              "Aroma bersih dengan sentuhan citrus, buah manis, dan keasaman ringan—nyaman untuk pour-over maupun seduhan harian.",
+          },
+          "Medium-Dark": {
+            label: "Medium-Dark",
+            tone: "Seimbang · Cokelat · Kacang",
+            description:
+              "Tubuh penuh dan seimbang dengan karakter dark chocolate, kacang panggang, dan karamel—serbaguna untuk kopi hitam maupun susu.",
+          },
+          Dark: {
+            label: "Dark",
+            tone: "Pekat · Tebal · Rempah Klasik",
+            description:
+              "Profil sangrai gelap berkarakter bold, kakao pekat, dan aroma rempah hangat—mantap untuk kopi tubruk tradisional maupun espresso.",
+          },
+        },
+        grindStops: {
+          "Biji Utuh": {
+            label: "Biji Utuh",
+            brewHint: "Giling sendiri · Aroma maksimal",
+          },
+          Kasar: {
+            label: "Kasar",
+            brewHint: "French Press · Cold Brew",
+          },
+          Sedang: {
+            label: "Sedang",
+            brewHint: "V60 · Pour-Over · Drip",
+          },
+          Halus: {
+            label: "Halus",
+            brewHint: "Kopi Tubruk · Espresso",
+          },
+        },
+        resultsPrefix: "Menampilkan",
+        resultsSuffix: "kopi cocok",
+        startingFrom: "Mulai",
+        viewProductCta: "Lihat Detail & Harga",
+        emptyTitle: "Belum ada varian aktif untuk kombinasi ini.",
+        emptyDescription:
+          "Coba ubah profil sangrai atau tingkat gilingan lainnya, atau lihat seluruh koleksi kopi kami di katalog.",
+        resetCta: "Reset Pilihan",
+        browseCatalogCta: "Buka Katalog",
+      },
       latestDrop: {
+        eyebrow: "05 / RILISAN TERBARU",
         heading: "Rilisan Terbaru",
         subtitle:
           "Pilihan kopi sangrai segar Dampit dalam bentuk biji utuh dan bubuk dengan kemasan 100gr, 500gr, dan 1000gr.",
@@ -831,11 +1013,57 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       metaTitle: "Kopi Rakyat — Cafe & Roastery Malang Since 2013",
       metaDescription:
         "Freshly roasted Dampit coffee from Malang in 100gr, 500gr, and 1000gr packs with four grind options.",
+      chapters: {
+        railAriaLabel: "Home page chapters navigation",
+        catalogShortcutLabel: "Catalog",
+        catalogShortcutAriaLabel: "Jump directly to Kopi Rakyat Catalog",
+        items: [
+          {
+            id: "chapter-01",
+            number: "01",
+            label: "Opening",
+            ariaLabel: "Chapter 01: Opening Hero",
+          },
+          {
+            id: "chapter-02",
+            number: "02",
+            label: "5-Variant Stage",
+            ariaLabel: "Chapter 02: Five Dampit Coffee Variants",
+          },
+          {
+            id: "chapter-03",
+            number: "03",
+            label: "From Dampit to Cup",
+            ariaLabel: "Chapter 03: Story From Dampit to Cup",
+          },
+          {
+            id: "chapter-04",
+            number: "04",
+            label: "Roast Spectrum",
+            ariaLabel: "Chapter 04: Interactive Roast & Grind Spectrum",
+          },
+          {
+            id: "chapter-05",
+            number: "05",
+            label: "Latest Drop",
+            ariaLabel: "Chapter 05: Latest Drop",
+          },
+          {
+            id: "chapter-06",
+            number: "06",
+            label: "Testimonials",
+            ariaLabel: "Chapter 06: Customer Testimonials",
+          },
+        ],
+      },
       hero: {
+        eyebrow: "Malang Cafe & Roastery · Since 2013",
         title: "Freshly Roasted Dampit Coffee from Malang",
         subtitle:
           "Kopi Rakyat has been roasting selected coffee beans since 2013 for home brewers and cafes.",
         cta: "Explore Catalog",
+        scrollCue: "Scroll to Explore",
+        scrollCueAriaLabel: "Scroll to the Five Dampit Coffee Variants",
         imageAlt:
           "Five Kopi Rakyat roasted coffee bags photographed against a dark studio backdrop",
         collectionTab: "All Collection",
@@ -848,7 +1076,81 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         playAriaLabel: "Resume automatic showcase",
         productImageAltPrefix: "Roasted coffee bag of",
       },
+      variantsStage: {
+        eyebrow: "02 / ROAST LINEUP",
+        heading: "Five Dampit Roast Profiles",
+        skipToCatalog: "Skip to Catalog",
+        startingFrom: "From",
+        viewProduct: "View Product",
+        exploreCatalog: "Explore Catalog",
+        tablistAriaLabel: "Select a Kopi Rakyat coffee variant",
+        prevAriaLabel: "Previous coffee variant",
+        nextAriaLabel: "Next coffee variant",
+        sizesLabel: "Pack sizes",
+      },
+      storyCurtain: {
+        eyebrow: "03 / FROM DAMPIT TO CUP",
+        actNavAriaLabel: "Select a Kopi Rakyat craft stage",
+      },
+      spectrum: {
+        eyebrow: "04 / ROAST & GRIND SPECTRUM",
+        heading: "Match Your Ideal Brew",
+        subtitle:
+          "Select your preferred roast profile and grind size to filter matching releases from our live coffee catalog.",
+        roastGroupLabel: "Roast Profile",
+        grindGroupLabel: "Grind Preference",
+        grindPriceNotice:
+          "Grind selection serves as your brew reference and does not change price (pricing is set by 100gr, 500gr, or 1000gr pack weight).",
+        roastStops: {
+          Medium: {
+            label: "Medium",
+            tone: "Bright · Clean · Sweet",
+            description:
+              "Clean aromatics with citrus, sweet fruit notes, and gentle acidity well suited for pour-over and everyday filter brews.",
+          },
+          "Medium-Dark": {
+            label: "Medium-Dark",
+            tone: "Balanced · Chocolate · Nutty",
+            description:
+              "Full-bodied balance with dark chocolate, roasted nut, and caramel notes—versatile for black coffee and milk-based drinks.",
+          },
+          Dark: {
+            label: "Dark",
+            tone: "Bold · Intense · Classic Spice",
+            description:
+              "Deep roasted profile delivering bold cocoa, warm spice, and rich body built for Indonesian tubruk or espresso.",
+          },
+        },
+        grindStops: {
+          "Biji Utuh": {
+            label: "Whole Bean",
+            brewHint: "Home grinder · Peak aroma",
+          },
+          Kasar: {
+            label: "Coarse",
+            brewHint: "French Press · Cold Brew",
+          },
+          Sedang: {
+            label: "Medium",
+            brewHint: "V60 · Pour-Over · Drip",
+          },
+          Halus: {
+            label: "Fine",
+            brewHint: "Tubruk · Espresso",
+          },
+        },
+        resultsPrefix: "Showing",
+        resultsSuffix: "matching coffees",
+        startingFrom: "From",
+        viewProductCta: "View Details & Pricing",
+        emptyTitle: "No active coffees match this combination right now.",
+        emptyDescription:
+          "Try another roast level or grind preference, or browse our complete freshly roasted lineup in the catalog.",
+        resetCta: "Reset Selection",
+        browseCatalogCta: "Open Catalog",
+      },
       latestDrop: {
+        eyebrow: "05 / LATEST DROP",
         heading: "Latest Drop",
         subtitle:
           "Freshly roasted Dampit whole-bean and ground releases available in 100gr, 500gr, and 1000gr.",

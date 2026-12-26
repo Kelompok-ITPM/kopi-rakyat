@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FileText, RotateCcw, Truck } from "lucide-react";
+import { PolicyMobileNavRail } from "@/components/storefront/policy-nav-mobile-rail";
 import { localePath, type Dictionary, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -90,7 +91,7 @@ export function PolicyNav({
 
   return (
     <nav aria-label={policy.navAriaLabel} className="mt-6 lg:hidden">
-      <ul className="no-scrollbar -mx-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-1">
+      <PolicyMobileNavRail activeKey={activeTab}>
         {items.map((item) => {
           const Icon = item.icon;
           const active = item.key === activeTab;
@@ -120,7 +121,7 @@ export function PolicyNav({
             </li>
           );
         })}
-      </ul>
+      </PolicyMobileNavRail>
     </nav>
   );
 }

@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -107,6 +106,8 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
   const pathRef = useRef<SVGPathElement | null>(null);
   const nodeRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
+  const lockedJumpIndexRef = useRef<number | null>(null);
+  const jumpUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [geometry, setGeometry] = useState<MeasuredSvgGeometry | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -129,10 +130,48 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
   const beaconY = useMotionValue(0);
   const beaconOpacity = useMotionValue(0);
 
-  const thresholds = useMemo(() => {
-    if (milestones.length <= 1) return [0];
-    return milestones.map((_, idx) => idx / (milestones.length - 1));
-  }, [milestones]);
+  const clearJumpLock = useCallback(() => {
+    lockedJumpIndexRef.current = null;
+    if (jumpUnlockTimerRef.current) {
+      clearTimeout(jumpUnlockTimerRef.current);
+      jumpUnlockTimerRef.current = null;
+    }
+  }, []);
+
+  // Release jump lock immediately when user manually scrolls via wheel, touch, or keyboard
+  useEffect(() => {
+    const handleManualScroll = () => {
+      if (lockedJumpIndexRef.current !== null) {
+        clearJumpLock();
+      }
+    };
+
+    const handleKeyScroll = (event: KeyboardEvent) => {
+      if (
+        lockedJumpIndexRef.current !== null &&
+        (event.key === "ArrowDown" ||
+          event.key === "ArrowUp" ||
+          event.key === "PageDown" ||
+          event.key === "PageUp" ||
+          event.key === "Home" ||
+          event.key === "End" ||
+          event.key === " ")
+      ) {
+        clearJumpLock();
+      }
+    };
+
+    window.addEventListener("wheel", handleManualScroll, { passive: true });
+    window.addEventListener("touchmove", handleManualScroll, { passive: true });
+    window.addEventListener("keydown", handleKeyScroll);
+
+    return () => {
+      window.removeEventListener("wheel", handleManualScroll);
+      window.removeEventListener("touchmove", handleManualScroll);
+      window.removeEventListener("keydown", handleKeyScroll);
+      clearJumpLock();
+    };
+  }, [clearJumpLock]);
 
   // Pause ambient active node pulse when browser tab is hidden
   useEffect(() => {
@@ -204,11 +243,10 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
     };
   }, [measureGeometry]);
 
-  // Sync traveling roast beacon & discrete milestone active index from physics-smoothed scroll progress
-  const updateFromProgress = useCallback(
+  // Sync traveling roast beacon along the physics-smoothed S-curve
+  const updateBeaconFromProgress = useCallback(
     (progress: number) => {
       const clamped = Math.max(0, Math.min(1, progress));
-
       const pathEl = pathRef.current;
       if (pathEl && geometry) {
         const totalLength = pathEl.getTotalLength();
@@ -219,28 +257,52 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
           beaconOpacity.set(clamped > 0.005 && clamped < 0.995 ? 1 : 0);
         }
       }
+    },
+    [beaconOpacity, beaconX, beaconY, geometry],
+  );
 
-      let nextReached = 1;
-      for (let i = 0; i < thresholds.length; i += 1) {
-        if (clamped >= thresholds[i] - 0.04) {
-          nextReached = i + 1;
+  // Align active year pill to the milestone currently seated right below the sticky rail
+  const syncActiveRowFromViewport = useCallback(() => {
+    if (lockedJumpIndexRef.current !== null || milestones.length === 0) {
+      return;
+    }
+
+    // Matches scroll-mt-36 (144px mobile) / md:scroll-mt-40 (160px desktop) plus reading buffer
+    const readingAnchorY = window.innerWidth >= 768 ? 196 : 172;
+    const trackEl = trackContainerRef.current;
+
+    let nextActive = 0;
+    if (trackEl && trackEl.getBoundingClientRect().bottom <= readingAnchorY + 80) {
+      nextActive = milestones.length - 1;
+    } else {
+      for (let i = 0; i < milestones.length; i += 1) {
+        const rowEl = rowRefs.current[i];
+        if (!rowEl) continue;
+        if (rowEl.getBoundingClientRect().top <= readingAnchorY) {
+          nextActive = i;
         }
       }
+    }
 
-      setReachedCount((prev) => (prev === nextReached ? prev : nextReached));
-      setActiveIndex((prev) => {
-        const candidate = Math.max(0, nextReached - 1);
-        return prev === candidate ? prev : candidate;
-      });
-    },
-    [beaconOpacity, beaconX, beaconY, geometry, thresholds],
-  );
+    const nextReached = nextActive + 1;
+    setReachedCount((prev) => (prev === nextReached ? prev : nextReached));
+    setActiveIndex((prev) => (prev === nextActive ? prev : nextActive));
+  }, [milestones.length]);
 
   useMotionValueEvent(smoothProgress, "change", (latest) => {
     if (!isReducedMotion) {
-      updateFromProgress(latest);
+      updateBeaconFromProgress(latest);
     }
   });
+
+  useMotionValueEvent(scrollYProgress, "change", () => {
+    syncActiveRowFromViewport();
+  });
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(syncActiveRowFromViewport);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [syncActiveRowFromViewport]);
 
   useEffect(() => {
     if (isReducedMotion || !geometry) {
@@ -265,7 +327,11 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
   ]);
 
   const handleJumpToYear = (index: number) => {
+    clearJumpLock();
+    lockedJumpIndexRef.current = index;
     setActiveIndex(index);
+    setReachedCount(index + 1);
+
     const targetRow = rowRefs.current[index];
     if (targetRow) {
       targetRow.scrollIntoView({
@@ -273,6 +339,12 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
         block: "start",
       });
     }
+
+    // Release jump lock after smooth scroll settles (manual wheel/touch/key unlocks immediately)
+    jumpUnlockTimerRef.current = setTimeout(() => {
+      lockedJumpIndexRef.current = null;
+      jumpUnlockTimerRef.current = null;
+    }, isReducedMotion ? 120 : 1200);
   };
 
   return (
@@ -540,7 +612,11 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                     }`}
                   >
                     <article
-                      onMouseEnter={() => setActiveIndex(index)}
+                      onMouseEnter={() => {
+                        if (lockedJumpIndexRef.current === null) {
+                          setActiveIndex(index);
+                        }
+                      }}
                       className={`group rounded-2xl border p-5 transition-[border-color,background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:p-6 ${
                         isCurrent
                           ? "border-accent/55 bg-base shadow-[0_18px_38px_-22px_color-mix(in_srgb,var(--color-brand)_26%,transparent),0_8px_18px_-12px_color-mix(in_srgb,var(--color-accent)_22%,transparent)]"

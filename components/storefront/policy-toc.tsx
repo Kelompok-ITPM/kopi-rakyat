@@ -162,7 +162,24 @@ interface PolicyMobileTocProps {
 
 export function PolicyMobileToc({ items, toggleLabel }: PolicyMobileTocProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [pendingSectionId, setPendingSectionId] = useState<string | null>(null);
   const panelId = useId();
+
+  useEffect(() => {
+    if (isOpen || !pendingSectionId) {
+      return;
+    }
+
+    const targetId = pendingSectionId;
+    const frameId = window.requestAnimationFrame(() => {
+      jumpToPolicySection(targetId);
+      setPendingSectionId(null);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [isOpen, pendingSectionId]);
 
   if (items.length === 0) {
     return null;
@@ -173,8 +190,8 @@ export function PolicyMobileToc({ items, toggleLabel }: PolicyMobileTocProps) {
     sectionId: string,
   ) => {
     event.preventDefault();
+    setPendingSectionId(sectionId);
     setIsOpen(false);
-    jumpToPolicySection(sectionId);
   };
 
   return (
@@ -183,7 +200,10 @@ export function PolicyMobileToc({ items, toggleLabel }: PolicyMobileTocProps) {
         type="button"
         aria-expanded={isOpen}
         aria-controls={panelId}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          setPendingSectionId(null);
+          setIsOpen((prev) => !prev);
+        }}
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-surface-border bg-surface px-4 py-3 text-left text-sm font-semibold text-copy-primary transition-colors duration-150 hover:border-brand/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <span className="inline-flex items-center gap-2.5">

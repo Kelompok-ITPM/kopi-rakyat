@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useReducedMotion } from "motion/react";
 import { normalizeRoastSpectrum } from "@/lib/roast";
 import { cn } from "@/lib/utils";
 
@@ -55,8 +54,29 @@ export function roastMeterIndex(roastLevel: string): 0 | 1 | 2 {
  * Flips to true one animation frame after mount so CSS transitions can play their entrance.
  * Returns true immediately under prefers-reduced-motion (static, instantly legible).
  */
+function subscribeReducedMotion(callback: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return () => {};
+  }
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function getReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Direct matchMedia subscription (never null, unlike motion's hook) so reduced-motion is reliable on first client render. */
+export function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
+}
+
 export function useMountArmed(): boolean {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {

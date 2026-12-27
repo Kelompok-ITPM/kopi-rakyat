@@ -274,7 +274,7 @@
 
 .kr-outline-numeral {
   color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-studio-foreground) 22%, transparent);
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-studio-foreground) 12%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -11,7 +11,6 @@ import {
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
@@ -22,6 +21,7 @@ import {
   ambientGlowBackground,
   useFinePointer,
   useMountArmed,
+  usePrefersReducedMotion,
   type VariantAmbientKey,
 } from "@/components/storefront/home-chapter-02-parts";
 import {
@@ -234,19 +234,20 @@ function DesktopLivingStudioStage({
         },
       });
 
+      gsap.set([contentRef.current, "[data-header-heading]"], { autoAlpha: 0 });
       introTimeline
-        .to(introRef.current, { yPercent: -28, scale: 0.7, autoAlpha: 0, ease: "none" }, 0)
+        .to(introRef.current, { yPercent: -18, scale: 0.8, autoAlpha: 0, ease: "none", duration: 0.45 }, 0.3)
         .fromTo(
           contentRef.current,
-          { autoAlpha: 0, y: 70 },
-          { autoAlpha: 1, y: 0, ease: "none" },
-          0.3,
+          { autoAlpha: 0, y: 60 },
+          { autoAlpha: 1, y: 0, ease: "none", duration: 0.3 },
+          0.7,
         )
         .fromTo(
           "[data-header-heading]",
-          { autoAlpha: 0, y: 12 },
-          { autoAlpha: 1, y: 0, ease: "none" },
-          0.45,
+          { autoAlpha: 0, y: 10 },
+          { autoAlpha: 1, y: 0, ease: "none", duration: 0.2 },
+          0.8,
         );
 
       gsap.fromTo(
@@ -531,7 +532,7 @@ function DesktopLivingStudioStage({
       <div
         ref={stageRef}
         onPointerMove={handleStagePointerMove}
-        className="sticky top-0 flex h-[100svh] w-full flex-col overflow-hidden px-6 pt-24 pb-6 lg:px-10 xl:px-12"
+        className="sticky top-0 flex h-[100svh] w-full flex-col overflow-hidden px-6 pt-20 pb-4 lg:px-10 xl:px-12"
       >
         {/* Ambient glow per variant (radial gradients only — zero blur filters) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -552,7 +553,7 @@ function DesktopLivingStudioStage({
         {/* Giant outlined numerals (scroll parallax + flip on change) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 flex items-end pb-[6vh] pl-[3vw] [perspective:900px]"
+          className="pointer-events-none absolute inset-y-0 left-0 flex items-end pb-[16vh] pl-[1vw] [perspective:900px]"
         >
           <div ref={numeralTrackRef} className="relative">
             {variants.map((variant, index) => (
@@ -562,7 +563,7 @@ function DesktopLivingStudioStage({
                   numeralRefs.current[index] = node;
                 }}
                 className={cn(
-                  "kr-outline-numeral block font-display text-[clamp(14rem,24vw,24rem)] font-semibold leading-[0.8] tracking-[-0.06em] tabular-nums",
+                  "kr-outline-numeral block font-display text-[clamp(9rem,15vw,15rem)] font-semibold leading-[0.8] tracking-[-0.06em] tabular-nums",
                   index === 0 ? "relative" : "absolute bottom-0 left-0",
                   index === activeIndex ? "opacity-100" : "opacity-0",
                 )}
@@ -626,14 +627,13 @@ function DesktopLivingStudioStage({
 
         {/* Header + Persistent Escape Hatch */}
         <div className="relative z-20 mx-auto flex w-full max-w-6xl items-center justify-between gap-4 border-b border-studio-border pb-4 xl:pr-12">
-          <div className="flex min-w-0 items-center gap-4">
+          <div data-header-heading className="flex min-w-0 items-center gap-4">
             <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-accent-dim tabular-nums">
               {copy.eyebrow}
             </span>
             <span aria-hidden="true" className="h-3.5 w-px bg-studio-border-strong/60" />
             <h2
               id="chapter-02-heading"
-              data-header-heading
               className="truncate font-display text-lg font-semibold tracking-[-0.01em] text-studio-foreground"
             >
               {copy.heading}
@@ -661,9 +661,9 @@ function DesktopLivingStudioStage({
 
         <div ref={contentRef} className="relative z-20 flex min-h-0 flex-1 flex-col">
           {/* Split Stage: Left details | Right iris photo stage */}
-          <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-12 items-center gap-8 py-5 xl:gap-12 xl:pr-12">
-            <div aria-live="polite" className="col-span-5 min-h-[360px]">
-              <div key={activeVariant.slug} className="space-y-5">
+          <div className="mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-12 items-center gap-8 py-3 xl:gap-12 xl:pr-12">
+            <div aria-live="polite" className="col-span-5">
+              <div key={activeVariant.slug} className="space-y-3.5 [@media(min-height:860px)]:space-y-5">
                 <p
                   data-reveal
                   className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent-dim"
@@ -750,7 +750,7 @@ function DesktopLivingStudioStage({
                 onPointerEnter={handlePhotoPointerEnter}
                 onPointerLeave={handlePhotoPointerLeave}
                 className={cn(
-                  "group relative block aspect-[16/10] max-h-[calc(100svh-19rem)] w-full overflow-hidden rounded-3xl border border-studio-border bg-studio-elevated shadow-[0_40px_80px_-40px_color-mix(in_oklab,var(--color-studio)_90%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-foreground focus-visible:ring-offset-4 focus-visible:ring-offset-studio",
+                  "group relative block aspect-[16/10] max-h-[calc(100svh-17.5rem)] w-full overflow-hidden rounded-3xl border border-studio-border bg-studio-elevated shadow-[0_40px_80px_-40px_color-mix(in_oklab,var(--color-studio)_90%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-foreground focus-visible:ring-offset-4 focus-visible:ring-offset-studio",
                   isFinePointer && "cursor-none",
                 )}
               >
@@ -909,7 +909,7 @@ function MobileAndReducedVariantsStage({
   catalogHref,
   copy,
 }: HomeChapter02VariantsProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const armed = useMountArmed();
   const [activeIndex, setActiveIndex] = useState(0);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -984,7 +984,7 @@ function MobileAndReducedVariantsStage({
     <section
       id="chapter-02"
       aria-labelledby="chapter-02-heading"
-      className="scroll-mt-16 border-t border-studio-border bg-studio pt-20 pb-14 text-studio-foreground sm:pt-24 sm:pb-16 lg:py-20"
+      className="scroll-mt-20 border-t border-studio-border bg-studio pt-20 pb-14 text-studio-foreground sm:pt-24 sm:pb-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Header + Persistent Escape Hatch */}
@@ -1090,7 +1090,7 @@ function MobileAndReducedVariantsStage({
                   {/* Large static numeral (no parallax on mobile) */}
                   <span
                     aria-hidden="true"
-                    className="kr-outline-numeral pointer-events-none absolute -top-2 right-3 font-display text-[7.5rem] font-semibold leading-none tracking-[-0.05em] tabular-nums sm:text-[9rem]"
+                    className="kr-outline-numeral pointer-events-none absolute top-1 right-3 font-display text-[5rem] font-semibold leading-none tracking-[-0.05em] tabular-nums sm:text-[6.5rem]"
                   >
                     {variant.number}
                   </span>

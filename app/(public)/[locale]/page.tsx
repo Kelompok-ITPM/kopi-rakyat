@@ -42,6 +42,7 @@ const STUDIO_VARIANT_ASSETS = [
   {
     number: "01",
     slug: "robusta-premium-dampit",
+    ambient: "caramel",
     tabLabel: "Robusta Premium",
     fallbackName: "Robusta Premium Dampit",
     fallbackRoast: "Medium Dark Roast",
@@ -52,6 +53,7 @@ const STUDIO_VARIANT_ASSETS = [
   {
     number: "02",
     slug: "robusta-dampit-fine",
+    ambient: "ember",
     tabLabel: "Robusta Fine",
     fallbackName: "Robusta Dampit Fine",
     fallbackRoast: "Dark Roast",
@@ -62,6 +64,7 @@ const STUDIO_VARIANT_ASSETS = [
   {
     number: "03",
     slug: "arabica-dampit",
+    ambient: "citrus",
     tabLabel: "Arabica Dampit",
     fallbackName: "Arabica Dampit",
     fallbackRoast: "Medium Roast",
@@ -72,6 +75,7 @@ const STUDIO_VARIANT_ASSETS = [
   {
     number: "04",
     slug: "robusta-lanang",
+    ambient: "molasses",
     tabLabel: "Robusta Lanang",
     fallbackName: "Robusta Lanang",
     fallbackRoast: "Medium Dark Roast",
@@ -82,6 +86,7 @@ const STUDIO_VARIANT_ASSETS = [
   {
     number: "05",
     slug: "robusta-exselsa",
+    ambient: "honey",
     tabLabel: "Robusta Exselsa",
     fallbackName: "Robusta Exselsa",
     fallbackRoast: "Medium Roast",
@@ -116,6 +121,7 @@ function buildHomeVariants(
       slug: item.slug,
       number: item.number,
       tabLabel: item.tabLabel,
+      ambient: item.ambient,
       name,
       roastLevel,
       notes,

@@ -131,6 +131,11 @@ export interface Dictionary {
       prevAriaLabel: string;
       nextAriaLabel: string;
       sizesLabel: string;
+      notesLabel: string;
+      roastMeterLabel: string;
+      roastMeterStops: [string, string, string];
+      viewCursor: string;
+      photoLinkAriaPrefix: string;
     };
     storyCurtain: {
       eyebrow: string;
@@ -588,6 +593,11 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         prevAriaLabel: "Varian kopi sebelumnya",
         nextAriaLabel: "Varian kopi berikutnya",
         sizesLabel: "Kemasan",
+        notesLabel: "Catatan Rasa",
+        roastMeterLabel: "Tingkat Sangrai",
+        roastMeterStops: ["Medium", "Medium-Dark", "Dark"],
+        viewCursor: "Lihat",
+        photoLinkAriaPrefix: "Lihat detail produk",
       },
       storyCurtain: {
         eyebrow: "03 / DARI DAMPIT KE CANGKIR",
@@ -1413,6 +1423,11 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         prevAriaLabel: "Previous coffee variant",
         nextAriaLabel: "Next coffee variant",
         sizesLabel: "Pack sizes",
+        notesLabel: "Tasting Notes",
+        roastMeterLabel: "Roast Level",
+        roastMeterStops: ["Medium", "Medium-Dark", "Dark"],
+        viewCursor: "View",
+        photoLinkAriaPrefix: "View product details for",
       },
       storyCurtain: {
         eyebrow: "03 / FROM DAMPIT TO CUP",

@@ -29,6 +29,13 @@
   --color-studio-border: #3B302A;
   --color-studio-border-strong: #78685C;
 
+  /* Chapter 02 Living Studio Ambient Glow Tokens (decorative light only, never behind text) */
+  --color-ambient-caramel: #C98A3E;
+  --color-ambient-ember: #B5432A;
+  --color-ambient-citrus: #E07A1F;
+  --color-ambient-molasses: #9A5A33;
+  --color-ambient-honey: #D9A43A;
+
   /* Fluid Display Typography Scale */
   --text-display-hero: clamp(2.25rem, 1.45rem + 3.2vw, 4.25rem);
   --text-display-chapter: clamp(1.875rem, 1.3rem + 2.2vw, 3.25rem);
@@ -81,6 +88,13 @@
   --color-studio-muted: #C4B7AA;
   --color-studio-border: #3B302A;
   --color-studio-border-strong: #78685C;
+
+  /* Chapter 02 Living Studio Ambient Glow Tokens (decorative light only, never behind text) */
+  --color-ambient-caramel: #C98A3E;
+  --color-ambient-ember: #B5432A;
+  --color-ambient-citrus: #E07A1F;
+  --color-ambient-molasses: #9A5A33;
+  --color-ambient-honey: #D9A43A;
 
   /* shadcn/ui Semantic Aliases */
   --color-background: var(--background);
@@ -231,5 +245,41 @@
     animation: none !important;
     transform: none !important;
     will-change: auto;
+  }
+}
+
+/* Home Chapter 02 — Living Studio */
+@keyframes kr-roast-flow {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(250%, 0, 0);
+  }
+}
+
+.kr-roast-flow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--color-studio-foreground) 45%, transparent),
+    transparent
+  );
+  animation: kr-roast-flow 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.kr-outline-numeral {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-studio-foreground) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-roast-flow::after {
+    animation: none;
+    display: none;
   }
 }

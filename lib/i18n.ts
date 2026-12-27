@@ -139,7 +139,31 @@ export interface Dictionary {
     };
     storyCurtain: {
       eyebrow: string;
+      introHeading: string;
+      introSubtitle: string;
       actNavAriaLabel: string;
+      routeAriaLabel: string;
+      routeNodes: readonly [string, string, string];
+      hotspotsAriaLabel: string;
+      hotspotHint: string;
+      hotspotPrefix: string;
+      prevActAriaLabel: string;
+      nextActAriaLabel: string;
+      actStages: readonly [string, string, string];
+      actHotspots: readonly [
+        readonly [
+          { number: "1"; title: string; detail: string },
+          { number: "2"; title: string; detail: string },
+        ],
+        readonly [
+          { number: "1"; title: string; detail: string },
+          { number: "2"; title: string; detail: string },
+        ],
+        readonly [
+          { number: "1"; title: string; detail: string },
+          { number: "2"; title: string; detail: string },
+        ],
+      ];
     };
     spectrum: {
       eyebrow: string;
@@ -179,13 +203,19 @@ export interface Dictionary {
       viewAllCta: string;
     };
     special: {
+      eyebrow: string;
       heading: string;
       intro: string;
       imageAlt: string;
       readStoryCta: string;
+      tablistAriaLabel: string;
       pillars: readonly {
+        number: string;
+        tag: string;
         title: string;
         description: string;
+        caption: string;
+        imageAlt: string;
       }[];
     };
     hands: {
@@ -601,7 +631,63 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       storyCurtain: {
         eyebrow: "03 / DARI DAMPIT KE CANGKIR",
+        introHeading: "Dari Dampit ke Cangkir",
+        introSubtitle:
+          "Tiga tahap teliti dari kebun lereng Dampit dan ruang sangrai Malang hingga seduhan harianmu.",
         actNavAriaLabel: "Pilih tahap perjalanan kopi dari Dampit ke cangkir",
+        routeAriaLabel:
+          "Jalur perjalanan kopi dari Dampit menuju roastery Malang hingga cangkir",
+        routeNodes: ["Dampit", "Malang", "Cangkir"],
+        hotspotsAriaLabel: "Titik detail proses craft pada foto tahap kopi",
+        hotspotHint: "Pilih angka pada foto untuk melihat catatan proses.",
+        hotspotPrefix: "Catatan Craft",
+        prevActAriaLabel: "Tahap cerita sebelumnya",
+        nextActAriaLabel: "Tahap cerita berikutnya",
+        actStages: ["Hulu · Dampit", "Sangrai · Malang", "Giling & Kemas"],
+        actHotspots: [
+          [
+            {
+              number: "1",
+              title: "Petik Merah Selektif",
+              detail:
+                "Buah kopi matang dipetik tangan secara selektif oleh mitra petani lereng Dampit.",
+            },
+            {
+              number: "2",
+              title: "Pengeringan Terjaga",
+              detail:
+                "Biji dikeringkan merata di atas para-para rumah pengering agar karakter tetap bersih.",
+            },
+          ],
+          [
+            {
+              number: "1",
+              title: "Konsisten Sejak 2013",
+              detail:
+                "Profil roast terukur di roastery Malang menjaga stabilitas kualitas di setiap batch.",
+            },
+            {
+              number: "2",
+              title: "Karakter Rasa Alami",
+              detail:
+                "Menonjolkan nuansa cokelat, kacang, rempah, dan citrus secara seimbang.",
+            },
+          ],
+          [
+            {
+              number: "1",
+              title: "4 Pilihan Gilingan Segar",
+              detail:
+                "Tersedia Biji Utuh, Kasar, Sedang, dan Halus sesuai metode seduh pilihanmu.",
+            },
+            {
+              number: "2",
+              title: "Kemasan Segel Rapi",
+              detail:
+                "Tersedia dalam 100gr, 500gr, dan 1000gr yang disegel rapat siap diseduh di cangkirmu.",
+            },
+          ],
+        ],
       },
       spectrum: {
         eyebrow: "04 / SPEKTRUM RASA & GILINGAN",
@@ -668,32 +754,58 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         viewAllCta: "Lihat Semua Katalog",
       },
       special: {
+        eyebrow: "KEISTIMEWAAN ROASTERY",
         heading: "What Makes Kopi Rakyat So Special",
         intro:
           "Sejak 2013 di Malang, kami menjaga kesederhanaan proses sangrai agar karakter alami kopi Dampit hadir utuh di setiap cangkir.",
         imageAlt:
-          "Petani kopi memeriksa biji kopi yang dikeringkan di para-para rumah pengering dataran tinggi",
+          "Tangan petani kopi Dampit menyortir buah kopi merah matang di atas para-para bambu",
         readStoryCta: "Baca Cerita Lengkap Kami",
+        tablistAriaLabel: "Pilih pilar keunggulan Kopi Rakyat",
         pillars: [
           {
+            number: "01",
+            tag: "Hulu Lereng Dampit",
             title: "Biji Pilihan Dampit",
             description:
               "Berfokus pada Robusta, Arabica, Lanang, dan Excelsa pilihan dari lereng Dampit dan sekitarnya.",
+            caption:
+              "Sortir tangan buah kopi matang dari mitra kebun lereng Dampit sebelum proses sangrai.",
+            imageAlt:
+              "Tangan petani kopi Dampit menyortir buah ceri kopi merah matang di atas para-para bambu",
           },
           {
+            number: "02",
+            tag: "Roastery Malang · 2013",
             title: "Sangrai Segar Sejak 2013",
             description:
               "Disangrai terukur di Malang dengan profil roast yang konsisten untuk menjaga keseimbangan rasa.",
+            caption:
+              "Pengawasan langsung tiap batch sangrai di roastery Malang sejak 2013.",
+            imageAlt:
+              "Tangan penyangrai Kopi Rakyat memeriksa biji kopi sangrai segar dengan sendok sampel di Malang",
           },
           {
+            number: "03",
+            tag: "4 Tekstur Gilingan",
             title: "Gilingan Sesuai Seduhan",
             description:
               "Tersedia pilihan Biji Utuh, Kasar, Sedang, dan Halus dalam ukuran kemasan 100gr, 500gr, dan 1000gr.",
+            caption:
+              "Empat tekstur gilingan segar—Biji Utuh, Kasar, Sedang, hingga Halus—sesuai metode seduh.",
+            imageAlt:
+              "Meja cupping menampilkan empat tekstur gilingan kopi dari Biji Utuh, Kasar, Sedang, hingga Halus",
           },
           {
+            number: "04",
+            tag: "Dari Roastery ke Cangkir",
             title: "Harga & Transaksi Terbuka",
             description:
               "Informasi produk dan harga tercatat jelas di etalase dengan transaksi aman lewat toko resmi Shopee.",
+            caption:
+              "Seduhan hangat kopi Dampit dengan spesifikasi jujur dan transaksi aman lewat toko resmi Shopee.",
+            imageAlt:
+              "Secangkir kopi hitam Dampit hangat dituang dari teko tembaga di atas meja kayu roastery Malang",
           },
         ],
       },
@@ -707,21 +819,21 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
             description:
               "Mitra petani di lereng Dampit, Malang yang merawat kebun, memetik buah kopi matang secara selektif, dan mengeringkan biji secara terjaga di rumah pengering.",
             imageAlt:
-              "Proses pengeringan dan penyortiran biji kopi di rumah pengering petani Dampit",
+              "Tangan petani kopi Dampit menyortir buah ceri kopi merah matang di atas para-para bambu",
           },
           {
             title: "Penyangrai (Roaster) Malang",
             description:
               "Tim sangrai Kopi Rakyat sejak 2013 yang menjaga konsistensi profil roast agar karakter alami cokelat, kacang, rempah, dan citrus tetap seimbang di setiap batch.",
             imageAlt:
-              "Biji kopi sangrai pilihan Kopi Rakyat yang disiapkan di roastery Malang",
+              "Tangan penyangrai Kopi Rakyat memeriksa biji kopi sangrai segar dengan sendok sampel di roastery Malang",
           },
           {
             title: "Tim Sortir, Giling & Pengemasan",
             description:
               "Tangan teliti di balik penyortiran biji akhir, penggilingan segar sesuai pilihan Biji Utuh hingga Halus, dan penyegelan kemasan 100gr, 500gr, hingga 1000gr.",
             imageAlt:
-              "Kemasan kopi sangrai Kopi Rakyat siap kirim dalam berbagai ukuran berat",
+              "Tangan tim pengemasan Kopi Rakyat menyegel kemasan kopi sangrai segar bersama bubuk giling",
           },
         ],
       },
@@ -1431,7 +1543,63 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       storyCurtain: {
         eyebrow: "03 / FROM DAMPIT TO CUP",
+        introHeading: "From Dampit to Cup",
+        introSubtitle:
+          "Three careful stages from the slopes of Dampit and our Malang roastery to your daily cup.",
         actNavAriaLabel: "Select a Kopi Rakyat craft stage",
+        routeAriaLabel:
+          "Coffee craft journey route from Dampit to the Malang roastery and cup",
+        routeNodes: ["Dampit", "Malang", "Cup"],
+        hotspotsAriaLabel: "Interactive craft detail points on the stage photo",
+        hotspotHint: "Select a number on the photo to read craft notes.",
+        hotspotPrefix: "Craft Note",
+        prevActAriaLabel: "Previous craft stage",
+        nextActAriaLabel: "Next craft stage",
+        actStages: ["Origin · Dampit", "Roastery · Malang", "Grind & Seal"],
+        actHotspots: [
+          [
+            {
+              number: "1",
+              title: "Selective Red-Cherry Harvest",
+              detail:
+                "Ripe coffee cherries are hand-picked selectively by partner growers on the Dampit slopes.",
+            },
+            {
+              number: "2",
+              title: "Careful Raised-Bed Drying",
+              detail:
+                "Beans are dried evenly on raised drying beds inside the drying house to preserve clean character.",
+            },
+          ],
+          [
+            {
+              number: "1",
+              title: "Consistent Since 2013",
+              detail:
+                "Measured roast curves at our Malang roastery keep every batch steady and balanced.",
+            },
+            {
+              number: "2",
+              title: "Natural Flavor Character",
+              detail:
+                "Highlights balanced chocolate, roasted nut, spice, and citrus notes in every release.",
+            },
+          ],
+          [
+            {
+              number: "1",
+              title: "4 Fresh Grind Options",
+              detail:
+                "Available in Whole Bean, Coarse, Medium, and Fine grinds matched to your brew method.",
+            },
+            {
+              number: "2",
+              title: "Tightly Sealed Packs",
+              detail:
+                "Freshly sealed in 100gr, 500gr, and 1000gr pouches ready to brew in your cup.",
+            },
+          ],
+        ],
       },
       spectrum: {
         eyebrow: "04 / ROAST & GRIND SPECTRUM",
@@ -1498,32 +1666,58 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
         viewAllCta: "View Full Catalog",
       },
       special: {
+        eyebrow: "ROASTERY CRAFT",
         heading: "What Makes Kopi Rakyat So Special",
         intro:
           "In Malang since 2013, we keep roasting honest and consistent so the natural character of Dampit coffee comes through in every cup.",
         imageAlt:
-          "Coffee farmer inspecting coffee beans drying on raised beds inside a highland drying house",
+          "Dampit coffee farmer hands sorting ripe red coffee cherries on a woven bamboo tray",
         readStoryCta: "Read Our Full Story",
+        tablistAriaLabel: "Select a Kopi Rakyat craft pillar",
         pillars: [
           {
+            number: "01",
+            tag: "Dampit Slopes Origin",
             title: "Selected Dampit Beans",
             description:
               "Focused on Dampit Robusta, Arabica, Peaberry (Lanang), and Excelsa sourced from East Java highlands.",
+            caption:
+              "Hand-sorted ripe cherries sourced from partner growers on the Dampit slopes.",
+            imageAlt:
+              "Dampit coffee farmer hands sorting ripe red coffee cherries on a woven bamboo drying tray",
           },
           {
+            number: "02",
+            tag: "Malang Roastery · 2013",
             title: "Freshly Roasted Since 2013",
             description:
               "Small-batch roasting in Malang with consistent roast profiles that keep sweetness and body balanced.",
+            caption:
+              "Hands-on batch monitoring at our Malang roastery since 2013.",
+            imageAlt:
+              "Kopi Rakyat roaster inspecting freshly roasted coffee beans with a sample trier in Malang",
           },
           {
+            number: "03",
+            tag: "4 Grind Textures",
             title: "Grind Matched to Your Brew",
             description:
               "Available in Whole Bean, Coarse, Medium, and Fine grinds across 100gr, 500gr, and 1000gr packs.",
+            caption:
+              "Four fresh grind textures—Whole Bean, Coarse, Medium, and Fine—tailored to your brew.",
+            imageAlt:
+              "Roastery cupping table displaying four coffee grind textures from Whole Bean to Fine",
           },
           {
+            number: "04",
+            tag: "From Roastery to Cup",
             title: "Transparent Pricing & Safe Checkout",
             description:
               "Clear storefront specs and pricing paired with buyer-protected checkout on our official Shopee store.",
+            caption:
+              "Warm Dampit brew backed by clear storefront specs and safe official Shopee checkout.",
+            imageAlt:
+              "Steaming cup of Dampit black coffee poured from a copper kettle on a rustic wooden table in Malang",
           },
         ],
       },
@@ -1537,21 +1731,21 @@ const DICTIONARIES: Record<Locale, Dictionary> = {
             description:
               "Partner growers on the slopes of Dampit, Malang who tend the farms, hand-pick ripe cherries selectively, and dry the beans carefully on raised beds.",
             imageAlt:
-              "Coffee beans drying and being inspected on raised drying beds in Dampit",
+              "Dampit coffee farmer hands sorting ripe red coffee cherries on a woven bamboo drying tray",
           },
           {
             title: "Malang Roasters",
             description:
               "Our Malang roasting crew since 2013, maintaining balanced roast curves so natural chocolate, nutty, spice, and citrus notes stay consistent batch after batch.",
             imageAlt:
-              "Freshly roasted coffee beans prepared at the Kopi Rakyat roastery in Malang",
+              "Kopi Rakyat roaster inspecting freshly roasted coffee beans with a sample trier in Malang",
           },
           {
             title: "Sorting, Grinding & Packing Crew",
             description:
               "Careful hands handling final bean sorting, fresh grinding from Whole Bean to Fine, and sealing every 100gr, 500gr, and 1000gr bag before dispatch.",
             imageAlt:
-              "Sealed Kopi Rakyat roasted coffee bags ready for shipment across pack sizes",
+              "Kopi Rakyat packing team sealing freshly roasted coffee pouches alongside freshly ground coffee",
           },
         ],
       },

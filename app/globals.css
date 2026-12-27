@@ -277,8 +277,39 @@
   -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-studio-foreground) 12%, transparent);
 }
 
+.kr-outline-numeral-cream {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-brand) 14%, transparent);
+}
+
+/* Home Chapter 03 — Living Craft Curtain */
+@keyframes kr-hotspot-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.kr-hotspot-pulse {
+  animation: kr-hotspot-ping 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kr-roast-flow::after {
+    animation: none;
+    display: none;
+  }
+
+  .kr-hotspot-pulse {
     animation: none;
     display: none;
   }

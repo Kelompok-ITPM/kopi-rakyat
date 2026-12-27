@@ -399,9 +399,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
         <Chapter02VariantsSection locale={locale} landingCopy={landing} />
       </Suspense>
 
-      {/* Chapter 03 — Pinned Story "Dari Dampit ke Cangkir" + Curtain Transition -> Cream */}
+      {/* Chapter 03 — Living Craft Curtain "Dari Dampit ke Cangkir" + 4 Pillars Split Showcase */}
       <HomeChapter03Story
-        locale={locale}
         aboutHref={localePath(locale, "about-us")}
         storyCurtainCopy={landing.storyCurtain}
         handsCopy={landing.hands}

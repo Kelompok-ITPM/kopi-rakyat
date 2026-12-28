@@ -43,9 +43,10 @@ model Product {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  sizes        ProductSize[]
-  images       ProductImage[]
-  testimonials Testimonial[]
+  sizes          ProductSize[]
+  images         ProductImage[]
+  testimonials   Testimonial[]
+  outboundClicks OutboundClickDaily[]
 
   @@index([isActive, isFeatured, createdAt])
   @@index([isActive, category])
@@ -67,12 +68,13 @@ model ProductImage {
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   url       String
-  publicId  String?
+  publicId  String? @db.VarChar(191)
   altText   String
   sortOrder Int     @default(0)
   isPrimary Boolean @default(false)
 
   @@index([productId, sortOrder])
+  @@index([publicId])
 }
 
 model Testimonial {
@@ -97,6 +99,20 @@ enum AuditCategory {
   PRODUCT
   TESTIMONIAL
   MEDIA
+  SETTINGS
+  EXPORT
+}
+
+enum OutboundClickTarget {
+  SHOPEE_PDP
+  TOKOPEDIA_PDP
+  WHATSAPP_FOOTER
+  EMAIL_FOOTER
+}
+
+enum AnnouncementTone {
+  COPPER
+  SUBTLE
 }
 
 enum AuditStatus {
@@ -236,4 +252,56 @@ model AdminAuditLog {
   @@index([status, createdAt(sort: Desc)])
   @@index([actorUserId, createdAt(sort: Desc)])
   @@map("admin_audit_log")
+}
+
+// ============================================================================
+// Outbound Click Analytics, Store Settings CMS & Public Event Rate Limit (b-8)
+// ============================================================================
+
+model OutboundClickDaily {
+  id         String              @id @default(cuid()) @db.VarChar(191)
+  dateKey    String              @db.VarChar(10) // WIB Asia/Jakarta "YYYY-MM-DD"
+  target     OutboundClickTarget
+  productId  String?             @db.VarChar(191)
+  product    Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productKey String              @db.VarChar(128) // product.id untuk PDP, "__none__" untuk footer
+  count      Int                 @default(0)
+  updatedAt  DateTime            @updatedAt
+
+  @@unique([dateKey, target, productKey], map: "uq_outbound_click_daily_bucket")
+  @@index([dateKey, target])
+  @@index([productId, dateKey])
+  @@index([target, dateKey])
+  @@map("outbound_click_daily")
+}
+
+model StoreSetting {
+  id                   String           @id @default("default") @db.VarChar(32)
+  contactEmail         String           @db.VarChar(255)
+  whatsappNumber       String           @db.VarChar(20)
+  addressId            String           @db.VarChar(300)
+  addressEn            String           @db.VarChar(300)
+  hoursId              String           @db.VarChar(160)
+  hoursEn              String           @db.VarChar(160)
+  officialShopeeUrl    String?          @db.VarChar(500)
+  officialTokopediaUrl String?          @db.VarChar(500)
+  announcementEnabled  Boolean          @default(false)
+  announcementTextId   String?          @db.VarChar(160)
+  announcementTextEn   String?          @db.VarChar(160)
+  announcementHref     String?          @db.VarChar(500)
+  announcementCtaId    String?          @db.VarChar(60)
+  announcementCtaEn    String?          @db.VarChar(60)
+  announcementTone     AnnouncementTone @default(COPPER)
+  updatedAt            DateTime         @updatedAt
+
+  @@map("store_setting")
+}
+
+model PublicEventRateLimit {
+  key    String  @id @db.VarChar(191)
+  points Int     @default(0)
+  expire BigInt?
+
+  @@index([expire])
+  @@map("public_event_rate_limit")
 }

@@ -6,6 +6,7 @@ import { hashPassword } from "better-auth/crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { z } from "zod";
 import {
+  AnnouncementTone,
   CoffeeSize,
   PrismaClient,
   ProductCategory,
@@ -47,6 +48,32 @@ const seedEnvSchema = z.object({
     .trim()
     .min(1, "CLOUDINARY_API_SECRET wajib diisi di .env untuk upload gambar seed."),
 });
+
+const DEFAULT_STORE_CONTACT_EMAIL = "halo@kopirakyat.id";
+const DEFAULT_STORE_WHATSAPP_NUMBER = "6281234567890";
+const DEFAULT_STORE_ADDRESS_ID =
+  "Jl. Soekarno-Hatta No. 45, Lowokwaru, Kota Malang, Jawa Timur";
+const DEFAULT_STORE_ADDRESS_EN =
+  "Jl. Soekarno-Hatta No. 45, Lowokwaru, Malang, East Java";
+const DEFAULT_STORE_HOURS_ID = "Senin – Minggu, 09.00 – 21.00 WIB";
+const DEFAULT_STORE_HOURS_EN = "Mon – Sun, 09:00 – 21:00 WIB";
+
+function resolveSeedContactEmail(raw: string | undefined): string {
+  const trimmed = raw?.trim().toLowerCase() ?? "";
+  const parsed = z.string().max(255).pipe(z.email()).safeParse(trimmed);
+  return parsed.success ? parsed.data : DEFAULT_STORE_CONTACT_EMAIL;
+}
+
+function resolveSeedWhatsappNumber(raw: string | undefined): string {
+  const cleaned = (raw ?? "").trim().replace(/[\s\-().]/g, "").replace(/^\+/, "");
+  if (!/^\d+$/.test(cleaned)) {
+    return DEFAULT_STORE_WHATSAPP_NUMBER;
+  }
+  const normalized = cleaned.startsWith("0") ? `62${cleaned.slice(1)}` : cleaned;
+  return /^[1-9]\d{7,14}$/.test(normalized)
+    ? normalized
+    : DEFAULT_STORE_WHATSAPP_NUMBER;
+}
 
 const SHARED_GALLERY_FILES = new Set([
   "1000124051.avif",
@@ -490,8 +517,48 @@ async function main() {
       }
     }
 
+    const existingStoreSetting = await prisma.storeSetting.findUnique({
+      where: { id: "default" },
+      select: { id: true },
+    });
+
+    let storeSettingSummary: string;
+    if (!existingStoreSetting) {
+      await prisma.storeSetting.upsert({
+        where: { id: "default" },
+        update: {},
+        create: {
+          id: "default",
+          contactEmail: resolveSeedContactEmail(
+            process.env.NEXT_PUBLIC_CONTACT_EMAIL,
+          ),
+          whatsappNumber: resolveSeedWhatsappNumber(
+            process.env.NEXT_PUBLIC_WHATSAPP_NUMBER,
+          ),
+          addressId: DEFAULT_STORE_ADDRESS_ID,
+          addressEn: DEFAULT_STORE_ADDRESS_EN,
+          hoursId: DEFAULT_STORE_HOURS_ID,
+          hoursEn: DEFAULT_STORE_HOURS_EN,
+          officialShopeeUrl: null,
+          officialTokopediaUrl: null,
+          announcementEnabled: false,
+          announcementTextId: null,
+          announcementTextEn: null,
+          announcementHref: null,
+          announcementCtaId: null,
+          announcementCtaEn: null,
+          announcementTone: AnnouncementTone.COPPER,
+        },
+      });
+      storeSettingSummary = 'dibuat baru (id: "default")';
+    } else {
+      storeSettingSummary =
+        'eksisting dipertahankan tanpa menimpa perubahan admin (id: "default")';
+    }
+
+    // Sengaja TIDAK men-seed baris dummy ke OutboundClickDaily agar analitik mulai jujur dari 0.
     console.log(
-      `Seed selesai: ${SEED_PRODUCTS.length} produk, ${SEED_TESTIMONIALS.length} testimoni, admin ${adminActionSummary}.`,
+      `Seed selesai: ${SEED_PRODUCTS.length} produk, ${SEED_TESTIMONIALS.length} testimoni, store_setting ${storeSettingSummary}, admin ${adminActionSummary}.`,
     );
   } finally {
     await prisma.$disconnect();

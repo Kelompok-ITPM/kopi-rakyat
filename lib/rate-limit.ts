@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import mariadb, { type Pool } from "mariadb";
 import { RateLimiterMySQL, RateLimiterRes } from "rate-limiter-flexible";
 
@@ -173,6 +173,7 @@ interface RateLimitPoolBundle {
 
 const globalForRateLimit = globalThis as typeof globalThis & {
   __kopiRakyatRateLimitBundle?: RateLimitPoolBundle;
+  __kopiRakyatEphemeralVisitorSecret?: string;
 };
 
 function formatMysqlIdentifierPlaceholders(
@@ -457,6 +458,26 @@ export async function consumeAdminRateLimit(params: {
   return consumeAdminSingleBucket(canonicalAction, safeUserId);
 }
 
+function resolvePublicVisitorHmacSecret(): string {
+  const configured = (process.env.BETTER_AUTH_SECRET ?? "").trim();
+  if (configured) {
+    return configured;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "BETTER_AUTH_SECRET wajib dikonfigurasi di environment production.",
+    );
+  }
+
+  if (!globalForRateLimit.__kopiRakyatEphemeralVisitorSecret) {
+    globalForRateLimit.__kopiRakyatEphemeralVisitorSecret =
+      randomBytes(32).toString("hex");
+  }
+
+  return globalForRateLimit.__kopiRakyatEphemeralVisitorSecret;
+}
+
 /**
  * Menghasilkan kunci pengunjung harian ter-HMAC (24 hex char) dari IP + tanggal WIB.
  * Tidak pernah menyimpan IP mentah pengunjung ke MariaDB (zero PII).
@@ -465,9 +486,7 @@ export function computePublicVisitorKey(
   ipAddress: string | null,
   dateKeyWib: string,
 ): string {
-  const baseSecret =
-    (process.env.BETTER_AUTH_SECRET ?? "").trim() ||
-    "kopi-rakyat-public-click-fallback-secret-32chars";
+  const baseSecret = resolvePublicVisitorHmacSecret();
   const dailySalt = createHmac("sha256", baseSecret)
     .update(`kopi-rakyat:public-click-salt:v1:${dateKeyWib}`)
     .digest();

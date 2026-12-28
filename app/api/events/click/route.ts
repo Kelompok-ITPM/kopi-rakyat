@@ -92,22 +92,34 @@ function parseOriginSafe(raw: string | null | undefined): string | null {
 
 function getBlockedAdminOrigins(): Set<string> {
   const blocked = new Set<string>();
-  const adminBase = parseOriginSafe(process.env.BETTER_AUTH_URL);
-  if (adminBase) {
-    blocked.add(adminBase);
-  }
+  const adminCandidates = [
+    process.env.BETTER_AUTH_URL,
+    process.env.ADMIN_ORIGIN,
+    process.env.NEXT_PUBLIC_ADMIN_AUTH_URL,
+    ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean),
+  ];
 
-  const extraAdmin = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-  for (const item of extraAdmin) {
+  for (const item of adminCandidates) {
     const origin = parseOriginSafe(item);
     if (origin) {
       blocked.add(origin);
     }
   }
   return blocked;
+}
+
+function isLocalLoopbackOrigin(origin: string): boolean {
+  try {
+    const host = new URL(origin)
+      .hostname.toLowerCase()
+      .replace(/^\[|\]$/g, "");
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return false;
+  }
 }
 
 function isDisallowedAdminOrigin(
@@ -128,12 +140,13 @@ function isDisallowedAdminOrigin(
   return false;
 }
 
-function resolveAllowedPublicOrigins(request: Request): Set<string> {
-  const blockedAdminOrigins = getBlockedAdminOrigins();
+function resolveAllowedPublicOrigins(
+  request: Request,
+  blockedAdminOrigins: Set<string>,
+): Set<string> {
   const allowed = new Set<string>();
 
-  const candidates: Array<string | undefined> = [
-    request.url,
+  const explicitEnvCandidates: Array<string | undefined> = [
     process.env.NEXT_PUBLIC_STOREFRONT_URL,
     process.env.STOREFRONT_INTERNAL_URL,
     ...(process.env.STOREFRONT_PUBLIC_ORIGINS ?? "")
@@ -142,7 +155,7 @@ function resolveAllowedPublicOrigins(request: Request): Set<string> {
       .filter(Boolean),
   ];
 
-  for (const raw of candidates) {
+  for (const raw of explicitEnvCandidates) {
     const origin = parseOriginSafe(raw);
     if (!origin) {
       continue;
@@ -151,6 +164,20 @@ function resolveAllowedPublicOrigins(request: Request): Set<string> {
       continue;
     }
     allowed.add(origin);
+  }
+
+  // Di production, JANGAN masukkan request.url jika minimal 1 origin env eksplisit tersedia.
+  // Fallback request.url hanya diizinkan pada non-production ATAU saat seluruh env eksplisit
+  // kosong DAN hostname request.url adalah loopback lokal (localhost / 127.0.0.1 / ::1).
+  const isProd = process.env.NODE_ENV === "production";
+  const reqOrigin = parseOriginSafe(request.url);
+
+  if (reqOrigin && !isDisallowedAdminOrigin(reqOrigin, blockedAdminOrigins)) {
+    if (!isProd) {
+      allowed.add(reqOrigin);
+    } else if (allowed.size === 0 && isLocalLoopbackOrigin(reqOrigin)) {
+      allowed.add(reqOrigin);
+    }
   }
 
   return allowed;
@@ -262,12 +289,20 @@ export async function POST(request: Request): Promise<Response> {
     return publicClickJsonError(403);
   }
 
-  const allowedOrigins = resolveAllowedPublicOrigins(request);
+  const blockedAdminOrigins = getBlockedAdminOrigins();
+  const allowedOrigins = resolveAllowedPublicOrigins(
+    request,
+    blockedAdminOrigins,
+  );
   const requestOrigin =
     parseOriginSafe(request.headers.get("origin")) ??
     parseOriginSafe(request.headers.get("referer"));
 
-  if (!requestOrigin || !allowedOrigins.has(requestOrigin)) {
+  if (
+    !requestOrigin ||
+    isDisallowedAdminOrigin(requestOrigin, blockedAdminOrigins) ||
+    !allowedOrigins.has(requestOrigin)
+  ) {
     return publicClickJsonError(403);
   }
 

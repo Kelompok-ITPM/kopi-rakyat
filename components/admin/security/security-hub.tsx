@@ -74,10 +74,10 @@ export function SecurityHub({
     <div className="space-y-6">
       {/* Page Header */}
       <section className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight text-copy-primary">
+        <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-admin-fg sm:text-[1.75rem]">
           Keamanan &amp; Audit
         </h1>
-        <p className="text-sm text-copy-muted">
+        <p className="text-sm text-admin-fg-muted">
           Kelola autentikasi dua faktor (2FA), kata sandi admin, sesi perangkat
           aktif, dan pantau log aktivitas sistem.
         </p>
@@ -88,15 +88,15 @@ export function SecurityHub({
         aria-label="Ringkasan Status Keamanan"
         className="grid grid-cols-1 gap-4 sm:grid-cols-3"
       >
-        <article className="rounded-2xl border border-surface-border bg-surface p-5">
+        <article className="rounded-2xl border border-admin-border bg-admin-surface p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-sm font-medium text-copy-muted">Status 2FA</p>
+            <p className="text-sm font-medium text-admin-fg-muted">Status 2FA</p>
             <div
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-xl",
                 overview.user.twoFactorEnabled
-                  ? "bg-success/15 text-success"
-                  : "bg-accent-dim text-accent",
+                  ? "bg-admin-success-tint text-admin-success"
+                  : "bg-admin-warning-tint text-admin-warning",
               )}
             >
               {overview.user.twoFactorEnabled ? (
@@ -116,25 +116,25 @@ export function SecurityHub({
           </div>
           <p
             className={cn(
-              "mt-3 text-2xl font-bold tracking-tight",
+              "mt-3 font-display text-3xl font-semibold tracking-[-0.02em] tabular-nums",
               overview.user.twoFactorEnabled
-                ? "text-success"
-                : "text-accent",
+                ? "text-admin-success"
+                : "text-admin-warning",
             )}
           >
             {overview.user.twoFactorEnabled ? "Aktif" : "Belum Aktif"}
           </p>
-          <p className="mt-1.5 text-xs text-copy-muted">
+          <p className="mt-1.5 text-xs text-admin-fg-muted">
             {overview.user.twoFactorEnabled
               ? "TOTP Authenticator (Kopi Rakyat) aktif"
               : "Sangat disarankan untuk segera diaktifkan"}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-surface-border bg-surface p-5">
+        <article className="rounded-2xl border border-admin-border bg-admin-surface p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-sm font-medium text-copy-muted">Sesi Aktif</p>
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-brand">
+            <p className="text-sm font-medium text-admin-fg-muted">Sesi Aktif</p>
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-admin-subtle text-admin-copper">
               <MonitorSmartphone
                 className="size-4"
                 strokeWidth={1.75}
@@ -142,25 +142,25 @@ export function SecurityHub({
               />
             </div>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-copy-primary tabular-nums">
+          <p className="mt-3 font-display text-3xl font-semibold tracking-[-0.02em] text-admin-fg tabular-nums">
             {overview.activeSessionCount}
           </p>
-          <p className="mt-1.5 text-xs text-copy-muted">
+          <p className="mt-1.5 text-xs text-admin-fg-muted">
             Perangkat yang sedang masuk ke panel admin
           </p>
         </article>
 
-        <article className="rounded-2xl border border-surface-border bg-surface p-5">
+        <article className="rounded-2xl border border-admin-border bg-admin-surface p-5">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-sm font-medium text-copy-muted">
+            <p className="text-sm font-medium text-admin-fg-muted">
               Login Gagal (24 Jam)
             </p>
             <div
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-xl",
                 overview.recentFailedLoginsCount > 0
-                  ? "bg-danger/10 text-danger"
-                  : "bg-success/10 text-success",
+                  ? "bg-admin-danger-tint text-admin-danger"
+                  : "bg-admin-success-tint text-admin-success",
               )}
             >
               <Activity
@@ -172,15 +172,15 @@ export function SecurityHub({
           </div>
           <p
             className={cn(
-              "mt-3 text-3xl font-bold tracking-tight tabular-nums",
+              "mt-3 font-display text-3xl font-semibold tracking-[-0.02em] tabular-nums",
               overview.recentFailedLoginsCount > 0
-                ? "text-danger"
-                : "text-copy-primary",
+                ? "text-admin-danger"
+                : "text-admin-fg",
             )}
           >
             {overview.recentFailedLoginsCount}
           </p>
-          <p className="mt-1.5 text-xs text-copy-muted">
+          <p className="mt-1.5 text-xs text-admin-fg-muted">
             Percobaan login atau verifikasi 2FA gagal dalam 24 jam terakhir
           </p>
         </article>
@@ -192,11 +192,11 @@ export function SecurityHub({
         onValueChange={handleTabChange}
         className="space-y-5"
       >
-        <div className="overflow-x-auto overflow-y-hidden">
-          <TabsList className="grid h-auto min-h-11 w-full grid-cols-3 items-center gap-1 rounded-xl border border-surface-border bg-surface-muted/70 p-1 group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-auto">
+        <div className="no-scrollbar overflow-x-auto overflow-y-hidden">
+          <TabsList className="grid h-auto min-h-11 w-full grid-cols-3 items-center gap-1 rounded-2xl border border-admin-border bg-admin-subtle p-1.5 sm:inline-flex sm:w-auto">
             <TabsTrigger
               value="account"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-copy-muted transition-colors data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-brand data-[state=active]:shadow-xs sm:gap-2 sm:px-4 sm:text-sm"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-admin-fg-muted transition-colors data-[state=active]:border data-[state=active]:border-admin-border-subtle data-[state=active]:bg-admin-canvas data-[state=active]:text-admin-fg sm:gap-2 sm:px-4"
             >
               <UserCog
                 className="hidden size-4 shrink-0 sm:block"
@@ -208,7 +208,7 @@ export function SecurityHub({
 
             <TabsTrigger
               value="sessions"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-copy-muted transition-colors data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-brand data-[state=active]:shadow-xs sm:gap-2 sm:px-4 sm:text-sm"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-admin-fg-muted transition-colors data-[state=active]:border data-[state=active]:border-admin-border-subtle data-[state=active]:bg-admin-canvas data-[state=active]:text-admin-fg sm:gap-2 sm:px-4"
             >
               <MonitorSmartphone
                 className="hidden size-4 shrink-0 sm:block"
@@ -216,14 +216,14 @@ export function SecurityHub({
                 aria-hidden="true"
               />
               <span>Sesi Aktif</span>
-              <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-[11px] font-semibold text-copy-primary tabular-nums">
+              <span className="rounded-md bg-admin-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-admin-cream tabular-nums">
                 {sessions.length}
               </span>
             </TabsTrigger>
 
             <TabsTrigger
               value="audit"
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-copy-muted transition-colors data-[state=active]:bg-surface data-[state=active]:font-semibold data-[state=active]:text-brand data-[state=active]:shadow-xs sm:gap-2 sm:px-4 sm:text-sm"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-admin-fg-muted transition-colors data-[state=active]:border data-[state=active]:border-admin-border-subtle data-[state=active]:bg-admin-canvas data-[state=active]:text-admin-fg sm:gap-2 sm:px-4"
             >
               <Activity
                 className="hidden size-4 shrink-0 sm:block"

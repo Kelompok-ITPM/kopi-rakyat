@@ -189,7 +189,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
 
   const headerClasses = isHomeRoute
     ? cn(
-        "fixed inset-x-0 top-0 z-40 transition-[background-color,border-color,color] duration-300 ease-out motion-reduce:transition-none",
+        "fixed inset-x-0 top-[var(--kr-announcement-h,0px)] z-40 transition-[background-color,border-color,color] duration-300 ease-out motion-reduce:transition-none",
         navbarZone === "studio-top" &&
           "border-b border-transparent bg-transparent text-studio-foreground",
         navbarZone === "studio-scrolled" &&
@@ -197,7 +197,7 @@ export function PublicNavbar({ locale, nav }: PublicNavbarProps) {
         navbarZone === "cream" &&
           "border-b border-surface-border bg-base/98 text-copy-primary md:bg-base/95 md:backdrop-blur-sm",
       )
-    : "sticky top-0 z-40 border-b border-surface-border bg-base/98 text-copy-primary md:bg-base/95 md:backdrop-blur-sm";
+    : "sticky top-[var(--kr-announcement-h,0px)] z-40 border-b border-surface-border bg-base/98 text-copy-primary md:bg-base/95 md:backdrop-blur-sm";
 
   const logoFocusClass = isStudioVisual
     ? "focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio"

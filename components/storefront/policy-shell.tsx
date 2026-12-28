@@ -219,7 +219,7 @@ export function PolicyShell({
         {/* Desktop 2-Column Editorial Read-Mode */}
         <div className="mt-8 grid grid-cols-1 gap-8 lg:mt-10 lg:grid-cols-12 lg:items-start lg:gap-10">
           {/* Left Sticky Solid Sidebar (lg+, ZERO backdrop-filter) */}
-          <aside className="hidden lg:sticky lg:top-24 lg:col-span-4 lg:block">
+          <aside className="hidden lg:sticky lg:top-[calc(6rem+var(--kr-announcement-h,0px))] lg:col-span-4 lg:block">
             <div className="rounded-2xl border border-surface-border bg-surface p-5">
               <PolicyNav
                 locale={locale}
@@ -252,7 +252,7 @@ export function PolicyShell({
                   <section
                     key={section.title}
                     id={`pasal-${number}`}
-                    className="scroll-mt-20 rounded-2xl border border-surface-border bg-surface p-6 sm:p-8 lg:scroll-mt-24"
+                    className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] rounded-2xl border border-surface-border bg-surface p-6 sm:p-8 lg:scroll-mt-[calc(6rem+var(--kr-announcement-h,0px))]"
                   >
                     <div className="flex items-start gap-3.5 sm:gap-4">
                       <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-dim font-mono text-xs font-bold text-brand tabular-nums">

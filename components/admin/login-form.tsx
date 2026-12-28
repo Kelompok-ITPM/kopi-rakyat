@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -46,6 +46,9 @@ export function LoginForm() {
     password?: string;
     code?: string;
   }>({});
+
+  const totpTabRef = useRef<HTMLButtonElement | null>(null);
+  const backupTabRef = useRef<HTMLButtonElement | null>(null);
 
   const emailId = useId();
   const passwordId = useId();
@@ -199,6 +202,32 @@ export function LoginForm() {
     setFieldErrors({});
   }
 
+  function handleTabKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    currentMode: TwoFactorMode,
+  ) {
+    let nextMode: TwoFactorMode | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      nextMode = currentMode === "totp" ? "backup" : "totp";
+    } else if (event.key === "Home") {
+      nextMode = "totp";
+    } else if (event.key === "End") {
+      nextMode = "backup";
+    }
+
+    if (!nextMode) {
+      return;
+    }
+
+    event.preventDefault();
+    handleSwitchTwoFactorMode(nextMode);
+    if (nextMode === "totp") {
+      totpTabRef.current?.focus();
+    } else {
+      backupTabRef.current?.focus();
+    }
+  }
+
   function handleBackToCredentials() {
     if (isPending) {
       return;
@@ -214,9 +243,9 @@ export function LoginForm() {
   if (step === "two-factor") {
     return (
       <form onSubmit={handleTwoFactorSubmit} className="space-y-5" noValidate>
-        <div className="rounded-xl border border-surface-border bg-base/80 p-3.5">
+        <div className="rounded-xl border border-admin-border bg-admin-canvas p-3.5">
           <div className="flex items-start gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-dim text-brand">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-admin-subtle text-admin-copper">
               <ShieldCheck
                 className="size-4"
                 strokeWidth={1.75}
@@ -224,35 +253,42 @@ export function LoginForm() {
               />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-bold text-copy-primary">
+              <h2 className="text-sm font-semibold text-admin-fg">
                 Verifikasi Dua Faktor (2FA)
               </h2>
-              <p className="mt-0.5 text-xs text-copy-muted">
+              <p className="mt-0.5 text-xs leading-relaxed text-admin-fg-muted">
                 Masuk sebagai{" "}
-                <span className="font-semibold text-copy-primary">{email}</span>
+                <span className="font-mono font-semibold text-admin-cream">
+                  {email}
+                </span>
                 . Konfirmasi identitas Anda untuk melanjutkan.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Mode Switcher */}
+        {/* Accessible 2FA Mode Switcher (WCAG 2.2 roving tabindex) */}
         <div
           role="tablist"
           aria-label="Metode verifikasi dua faktor"
-          className="grid grid-cols-2 gap-1.5 rounded-xl border border-surface-border bg-surface-muted/70 p-1"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-admin-border bg-admin-subtle p-1"
         >
           <button
+            ref={totpTabRef}
+            id="tab-2fa-totp"
             type="button"
             role="tab"
             aria-selected={twoFactorMode === "totp"}
+            aria-controls="panel-2fa-totp"
+            tabIndex={twoFactorMode === "totp" ? 0 : -1}
             disabled={isPending}
             onClick={() => handleSwitchTwoFactorMode("totp")}
+            onKeyDown={(e) => handleTabKeyDown(e, "totp")}
             className={cn(
-              "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+              "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper",
               twoFactorMode === "totp"
-                ? "bg-surface text-brand shadow-xs"
-                : "text-copy-muted hover:text-copy-primary",
+                ? "border border-admin-border-subtle bg-admin-canvas text-admin-fg"
+                : "text-admin-fg-muted hover:text-admin-fg",
             )}
           >
             <Smartphone
@@ -263,16 +299,21 @@ export function LoginForm() {
             <span>Kode Authenticator</span>
           </button>
           <button
+            ref={backupTabRef}
+            id="tab-2fa-backup"
             type="button"
             role="tab"
             aria-selected={twoFactorMode === "backup"}
+            aria-controls="panel-2fa-backup"
+            tabIndex={twoFactorMode === "backup" ? 0 : -1}
             disabled={isPending}
             onClick={() => handleSwitchTwoFactorMode("backup")}
+            onKeyDown={(e) => handleTabKeyDown(e, "backup")}
             className={cn(
-              "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+              "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper",
               twoFactorMode === "backup"
-                ? "bg-surface text-brand shadow-xs"
-                : "text-copy-muted hover:text-copy-primary",
+                ? "border border-admin-border-subtle bg-admin-canvas text-admin-fg"
+                : "text-admin-fg-muted hover:text-admin-fg",
             )}
           >
             <KeyRound
@@ -287,7 +328,7 @@ export function LoginForm() {
         {error ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger"
+            className="flex items-start gap-2.5 rounded-xl border border-admin-danger/45 bg-admin-danger-tint px-4 py-3 text-sm text-admin-danger"
           >
             <AlertCircle
               className="mt-0.5 size-4 shrink-0"
@@ -299,10 +340,15 @@ export function LoginForm() {
         ) : null}
 
         {twoFactorMode === "totp" ? (
-          <div className="space-y-2">
+          <div
+            id="panel-2fa-totp"
+            role="tabpanel"
+            aria-labelledby="tab-2fa-totp"
+            className="space-y-2"
+          >
             <Label
               htmlFor={codeId}
-              className="text-sm font-medium text-copy-primary"
+              className="text-sm font-medium text-admin-fg"
             >
               Kode Authenticator (6 digit)
             </Label>
@@ -326,27 +372,32 @@ export function LoginForm() {
               }}
               aria-invalid={Boolean(fieldErrors.code)}
               aria-describedby={fieldErrors.code ? codeErrorId : undefined}
-              className="h-11 rounded-lg border-surface-border bg-surface text-center font-mono text-lg font-bold tracking-[0.35em] text-copy-primary tabular-nums placeholder:tracking-[0.25em] placeholder:text-copy-muted/50 focus-visible:border-brand focus-visible:ring-brand/25"
+              className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-center font-mono text-lg font-bold tracking-[0.35em] text-admin-fg tabular-nums placeholder:tracking-[0.25em] placeholder:text-admin-placeholder focus-visible:border-admin-copper focus-visible:ring-2 focus-visible:ring-admin-copper/40"
             />
-            <p className="text-xs text-copy-muted">
+            <p className="text-xs text-admin-fg-muted">
               Buka Google Authenticator, Authy, atau 1Password lalu masukkan 6
-              digit kode untuk <span className="font-medium">Kopi Rakyat</span>.
+              digit kode untuk <span className="font-medium text-admin-cream">Kopi Rakyat</span>.
             </p>
             {fieldErrors.code ? (
               <p
                 id={codeErrorId}
                 role="alert"
-                className="text-xs font-medium text-danger"
+                className="text-xs font-medium text-admin-danger"
               >
                 {fieldErrors.code}
               </p>
             ) : null}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div
+            id="panel-2fa-backup"
+            role="tabpanel"
+            aria-labelledby="tab-2fa-backup"
+            className="space-y-2"
+          >
             <Label
               htmlFor={codeId}
-              className="text-sm font-medium text-copy-primary"
+              className="text-sm font-medium text-admin-fg"
             >
               Kode Cadangan (Backup Code)
             </Label>
@@ -365,16 +416,16 @@ export function LoginForm() {
               onChange={(event) => setBackupCode(event.target.value)}
               aria-invalid={Boolean(fieldErrors.code)}
               aria-describedby={fieldErrors.code ? codeErrorId : undefined}
-              className="h-11 rounded-lg border-surface-border bg-surface px-3 font-mono text-sm tracking-wider text-copy-primary placeholder:font-sans placeholder:tracking-normal placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
+              className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas px-3 font-mono text-sm tracking-wider text-admin-fg placeholder:font-sans placeholder:tracking-normal placeholder:text-admin-placeholder focus-visible:border-admin-copper focus-visible:ring-2 focus-visible:ring-admin-copper/40"
             />
-            <p className="text-xs text-copy-muted">
+            <p className="text-xs text-admin-fg-muted">
               Setiap kode cadangan hanya dapat digunakan satu kali.
             </p>
             {fieldErrors.code ? (
               <p
                 id={codeErrorId}
                 role="alert"
-                className="text-xs font-medium text-danger"
+                className="text-xs font-medium text-admin-danger"
               >
                 {fieldErrors.code}
               </p>
@@ -387,7 +438,7 @@ export function LoginForm() {
             type="submit"
             disabled={isPending}
             aria-busy={isPending}
-            className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-brand-foreground hover:bg-brand-hover focus-visible:ring-brand/40"
+            className="min-h-11 w-full rounded-xl bg-admin-copper text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover focus-visible:ring-2 focus-visible:ring-admin-copper focus-visible:ring-offset-2 focus-visible:ring-offset-admin-surface"
           >
             {isPending ? (
               <>
@@ -408,7 +459,7 @@ export function LoginForm() {
             variant="ghost"
             disabled={isPending}
             onClick={handleBackToCredentials}
-            className="h-10 w-full rounded-xl text-sm font-medium text-copy-muted hover:bg-surface-muted hover:text-copy-primary"
+            className="min-h-11 w-full rounded-xl text-sm font-medium text-admin-fg-muted hover:bg-admin-subtle hover:text-admin-fg"
           >
             <ArrowLeft
               className="size-4"
@@ -427,7 +478,7 @@ export function LoginForm() {
       {error ? (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger"
+          className="flex items-start gap-2.5 rounded-xl border border-admin-danger/45 bg-admin-danger-tint px-4 py-3 text-sm text-admin-danger"
         >
           <AlertCircle
             className="mt-0.5 size-4 shrink-0"
@@ -441,7 +492,7 @@ export function LoginForm() {
       <div className="space-y-2">
         <Label
           htmlFor={emailId}
-          className="text-sm font-medium text-copy-primary"
+          className="text-sm font-medium text-admin-fg"
         >
           Email Admin
         </Label>
@@ -457,13 +508,13 @@ export function LoginForm() {
           onChange={(event) => setEmail(event.target.value)}
           aria-invalid={Boolean(fieldErrors.email)}
           aria-describedby={fieldErrors.email ? emailErrorId : undefined}
-          className="h-10 rounded-lg border-surface-border bg-surface px-3 text-sm text-copy-primary placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
+          className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas px-3.5 text-sm text-admin-fg placeholder:text-admin-placeholder focus-visible:border-admin-copper focus-visible:ring-2 focus-visible:ring-admin-copper/40"
         />
         {fieldErrors.email ? (
           <p
             id={emailErrorId}
             role="alert"
-            className="text-xs font-medium text-danger"
+            className="text-xs font-medium text-admin-danger"
           >
             {fieldErrors.email}
           </p>
@@ -473,7 +524,7 @@ export function LoginForm() {
       <div className="space-y-2">
         <Label
           htmlFor={passwordId}
-          className="text-sm font-medium text-copy-primary"
+          className="text-sm font-medium text-admin-fg"
         >
           Kata Sandi
         </Label>
@@ -490,7 +541,7 @@ export function LoginForm() {
             onChange={(event) => setPassword(event.target.value)}
             aria-invalid={Boolean(fieldErrors.password)}
             aria-describedby={fieldErrors.password ? passwordErrorId : undefined}
-            className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm text-copy-primary placeholder:text-copy-muted/70 focus-visible:border-brand focus-visible:ring-brand/25"
+            className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas pl-3.5 pr-12 text-sm text-admin-fg placeholder:text-admin-placeholder focus-visible:border-admin-copper focus-visible:ring-2 focus-visible:ring-admin-copper/40"
           />
           <button
             type="button"
@@ -500,7 +551,7 @@ export function LoginForm() {
               showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
             }
             aria-pressed={showPassword}
-            className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted transition-colors hover:bg-surface-muted hover:text-copy-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-none disabled:opacity-50"
+            className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-admin-fg-muted transition-colors hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper disabled:pointer-events-none disabled:opacity-50"
           >
             {showPassword ? (
               <EyeOff className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -513,7 +564,7 @@ export function LoginForm() {
           <p
             id={passwordErrorId}
             role="alert"
-            className="text-xs font-medium text-danger"
+            className="text-xs font-medium text-admin-danger"
           >
             {fieldErrors.password}
           </p>
@@ -524,7 +575,7 @@ export function LoginForm() {
         type="submit"
         disabled={isPending}
         aria-busy={isPending}
-        className="h-11 w-full rounded-xl bg-brand text-sm font-semibold text-brand-foreground hover:bg-brand-hover focus-visible:ring-brand/40"
+        className="min-h-11 w-full rounded-xl bg-admin-copper text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover focus-visible:ring-2 focus-visible:ring-admin-copper focus-visible:ring-offset-2 focus-visible:ring-offset-admin-surface"
       >
         {isPending ? (
           <>

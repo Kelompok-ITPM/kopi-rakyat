@@ -1,18 +1,38 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock, Mail, MapPin, MessageCircle } from "lucide-react";
+import { Clock, MapPin } from "lucide-react";
 import { FooterBackToTopButton } from "@/components/storefront/footer-back-to-top";
+import { FooterContactLinks } from "@/components/storefront/footer-contact-links";
 import { getFooterContactLinks } from "@/lib/format";
 import { localePath, type Dictionary, type Locale } from "@/lib/i18n";
+import type { PublicStoreSettings } from "@/lib/queries/store-settings";
 
 interface PublicFooterProps {
   locale: Locale;
   nav: Dictionary["nav"];
   footer: Dictionary["footer"];
+  storeSettings?: PublicStoreSettings;
 }
 
-export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
-  const { emailHref, whatsappHref } = getFooterContactLinks();
+export function PublicFooter({
+  locale,
+  nav,
+  footer,
+  storeSettings,
+}: PublicFooterProps) {
+  const defaults = getFooterContactLinks();
+  const emailHref = storeSettings?.emailHref ?? defaults.emailHref;
+  const whatsappHref = storeSettings?.whatsappHref ?? defaults.whatsappHref;
+  const addressText = storeSettings
+    ? locale === "en"
+      ? storeSettings.addressEn
+      : storeSettings.addressId
+    : footer.contact.address;
+  const hoursText = storeSettings
+    ? locale === "en"
+      ? storeSettings.hoursEn
+      : storeSettings.hoursId
+    : footer.contact.hours;
 
   const exploreLinks = [
     { label: nav.home, href: localePath(locale) },
@@ -35,9 +55,6 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
 
   const footerLinkClass =
     "inline-flex min-h-11 items-center rounded-md text-sm text-studio-muted underline-offset-4 decoration-accent transition-colors duration-150 ease-out hover:text-studio-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio sm:min-h-8";
-
-  const footerIconBtnClass =
-    "inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-studio-border-strong bg-studio-elevated text-studio-foreground transition-colors duration-150 ease-out hover:border-accent-dim hover:bg-accent-dim hover:text-studio focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-studio-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-studio";
 
   return (
     <footer
@@ -137,31 +154,12 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
               {footer.columns.contact}
             </h2>
 
-            <div className="flex items-center gap-2.5">
-              <a
-                href={emailHref}
-                aria-label={footer.contact.emailAriaLabel}
-                title={footer.contact.emailAriaLabel}
-                className={footerIconBtnClass}
-              >
-                <Mail className="size-4" strokeWidth={1.75} aria-hidden="true" />
-              </a>
-
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={footer.contact.whatsappAriaLabel}
-                title={footer.contact.whatsappAriaLabel}
-                className={footerIconBtnClass}
-              >
-                <MessageCircle
-                  className="size-4"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </a>
-            </div>
+            <FooterContactLinks
+              emailHref={emailHref}
+              whatsappHref={whatsappHref}
+              emailAriaLabel={footer.contact.emailAriaLabel}
+              whatsappAriaLabel={footer.contact.whatsappAriaLabel}
+            />
 
             <div className="space-y-2.5 text-sm text-studio-muted">
               <div className="flex items-start gap-2.5">
@@ -175,7 +173,7 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
                     {footer.contact.locationLabel}
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-studio-muted">
-                    {footer.contact.address}
+                    {addressText}
                   </p>
                 </div>
               </div>
@@ -191,7 +189,7 @@ export function PublicFooter({ locale, nav, footer }: PublicFooterProps) {
                     {footer.contact.hoursLabel}
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-studio-muted">
-                    {footer.contact.hours}
+                    {hoursText}
                   </p>
                 </div>
               </div>

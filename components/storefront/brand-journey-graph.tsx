@@ -371,7 +371,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
       </div>
 
       {/* Full-Bleed Sticky Year Quick-Jump Rail (SOLID bg-surface/98, ZERO backdrop-filter) */}
-      <div className="sticky top-16 z-20 mt-8 border-y border-surface-border bg-surface/98 py-2.5 md:top-20">
+      <div className="sticky top-[calc(4rem+var(--kr-announcement-h,0px))] z-20 mt-8 border-y border-surface-border bg-surface/98 py-2.5 md:top-[calc(5rem+var(--kr-announcement-h,0px))]">
         <div className="mx-auto flex max-w-6xl justify-start px-4 sm:justify-center sm:px-6 lg:px-8">
           <nav
             aria-label={journey.yearNavAriaLabel}
@@ -506,7 +506,7 @@ export function BrandJourneyGraph({ journey }: BrandJourneyGraphProps) {
                   ref={(node) => {
                     rowRefs.current[index] = node;
                   }}
-                  className="grid scroll-mt-36 grid-cols-[56px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[64px_minmax(0,1fr)] sm:gap-6 md:scroll-mt-40 lg:grid-cols-12 lg:gap-6"
+                  className="grid scroll-mt-[calc(9rem+var(--kr-announcement-h,0px))] grid-cols-[56px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[64px_minmax(0,1fr)] sm:gap-6 md:scroll-mt-[calc(10rem+var(--kr-announcement-h,0px))] lg:grid-cols-12 lg:gap-6"
                 >
                   {/* Desktop Opposite-Side Architectural Year Display (aria-hidden to avoid SR duplication) */}
                   <div

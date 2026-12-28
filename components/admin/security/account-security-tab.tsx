@@ -84,7 +84,7 @@ function PasswordToggleButton({
           : `Tampilkan ${labelPrefix}`
       }
       aria-pressed={visible}
-      className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted transition-colors hover:bg-surface-muted hover:text-copy-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:pointer-events-none disabled:opacity-50"
+      className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-admin-fg-muted transition-colors hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper disabled:pointer-events-none disabled:opacity-50"
     >
       {visible ? (
         <EyeOff className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -526,15 +526,15 @@ export function AccountSecurityTab({
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* Panel 1: 2FA TOTP */}
-      <section className="flex flex-col rounded-2xl border border-surface-border bg-surface p-5 sm:p-6">
+      <section className="flex flex-col rounded-2xl border border-admin-border bg-admin-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div
               className={cn(
                 "flex size-10 shrink-0 items-center justify-center rounded-xl",
                 twoFactorEnabled
-                  ? "bg-success/15 text-success"
-                  : "bg-accent-dim text-accent",
+                  ? "bg-admin-success-tint text-admin-success"
+                  : "bg-admin-warning-tint text-admin-warning",
               )}
             >
               {twoFactorEnabled ? (
@@ -552,10 +552,10 @@ export function AccountSecurityTab({
               )}
             </div>
             <div>
-              <h2 className="text-[1rem] font-bold text-copy-primary">
+              <h2 className="text-[1rem] font-bold text-admin-fg">
                 Autentikasi Dua Faktor (2FA TOTP)
               </h2>
-              <p className="mt-0.5 text-xs text-copy-muted">
+              <p className="mt-0.5 text-xs text-admin-fg-muted">
                 Akun: <span className="font-medium">{adminName}</span> (
                 {adminEmail})
               </p>
@@ -567,8 +567,8 @@ export function AccountSecurityTab({
             className={cn(
               "rounded-lg px-2.5 py-1 text-xs font-semibold",
               twoFactorEnabled
-                ? "bg-success/15 text-success"
-                : "bg-accent-dim text-brand",
+                ? "bg-admin-success-tint text-admin-success"
+                : "bg-admin-warning-tint text-admin-cream",
             )}
           >
             {twoFactorEnabled ? "2FA TOTP Aktif" : "Belum Aktif"}
@@ -583,8 +583,8 @@ export function AccountSecurityTab({
             className={cn(
               "mb-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm",
               twoFactorBanner.type === "success"
-                ? "border-success/25 bg-success/10 text-success"
-                : "border-danger/25 bg-danger/10 text-danger",
+                ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+                : "border-admin-danger/45 bg-admin-danger-tint text-admin-danger",
             )}
           >
             {twoFactorBanner.type === "success" ? (
@@ -609,17 +609,17 @@ export function AccountSecurityTab({
             <div className="rounded-xl border border-success/20 bg-success/10 p-4">
               <div className="flex items-start gap-3">
                 <ShieldCheck
-                  className="mt-0.5 size-5 shrink-0 text-success"
+                  className="mt-0.5 size-5 shrink-0 text-admin-success"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
                 <div className="space-y-1 text-sm">
-                  <p className="font-semibold text-copy-primary">
+                  <p className="font-semibold text-admin-fg">
                     Proteksi 2FA TOTP sedang aktif
                   </p>
-                  <p className="text-xs text-copy-muted">
+                  <p className="text-xs text-admin-fg-muted">
                     Issuer:{" "}
-                    <span className="font-semibold text-copy-primary">
+                    <span className="font-semibold text-admin-fg">
                       Kopi Rakyat
                     </span>{" "}
                     · TOTP 6 digit (30 detik) + 10 kode cadangan terenkripsi.
@@ -633,7 +633,7 @@ export function AccountSecurityTab({
                 type="button"
                 variant="outline"
                 onClick={() => handleCloseRegenDialog(true)}
-                className="h-10 rounded-xl border-surface-border bg-surface px-4 text-sm font-semibold text-copy-primary hover:bg-surface-muted"
+                className="min-h-11 rounded-xl border-admin-border bg-admin-surface px-4 text-sm font-semibold text-admin-fg hover:bg-admin-subtle"
               >
                 <RefreshCw
                   className="size-4"
@@ -647,7 +647,7 @@ export function AccountSecurityTab({
                 type="button"
                 variant="destructive"
                 onClick={() => handleCloseDisableDialog(true)}
-                className="h-10 rounded-xl px-4 text-sm font-semibold"
+                className="min-h-11 rounded-xl px-4 text-sm font-semibold"
               >
                 <ShieldOff
                   className="size-4"
@@ -665,7 +665,7 @@ export function AccountSecurityTab({
             className="space-y-4"
             noValidate
           >
-            <p className="text-sm text-copy-muted">
+            <p className="text-sm text-admin-fg-muted">
               Aktifkan 2FA menggunakan aplikasi authenticator (Google
               Authenticator, Authy, atau 1Password) untuk menambahkan lapisan
               verifikasi kedua setiap kali masuk ke panel admin.
@@ -674,7 +674,7 @@ export function AccountSecurityTab({
             <div className="space-y-2">
               <Label
                 htmlFor={`${idPrefix}-enable-2fa-password`}
-                className="text-sm font-medium text-copy-primary"
+                className="text-sm font-medium text-admin-fg"
               >
                 Konfirmasi Kata Sandi Saat Ini
               </Label>
@@ -687,7 +687,7 @@ export function AccountSecurityTab({
                   disabled={isStartingSetup}
                   value={enablePassword}
                   onChange={(e) => setEnablePassword(e.target.value)}
-                  className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm"
+                  className="min-h-11 rounded-xl border-admin-border bg-admin-surface min-h-11 pl-3.5 pr-12 text-sm"
                 />
                 <PasswordToggleButton
                   visible={showEnablePassword}
@@ -696,7 +696,7 @@ export function AccountSecurityTab({
                   labelPrefix="kata sandi konfirmasi 2FA"
                 />
               </div>
-              <p className="text-xs text-copy-muted">
+              <p className="text-xs text-admin-fg-muted">
                 Kata sandi diperlukan untuk menerbitkan kunci rahasia TOTP dan
                 10 kode cadangan.
               </p>
@@ -706,7 +706,7 @@ export function AccountSecurityTab({
               type="submit"
               disabled={isStartingSetup}
               aria-busy={isStartingSetup}
-              className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+              className="min-h-11 rounded-xl bg-admin-copper px-4 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
             >
               {isStartingSetup ? (
                 <>
@@ -732,13 +732,13 @@ export function AccountSecurityTab({
         ) : (
           /* Step B: Scan QR Code + Save Backup Codes + Verify 6-digit TOTP */
           <div className="space-y-5">
-            <div className="space-y-3 rounded-2xl border border-surface-border bg-base/70 p-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-brand">
+            <div className="space-y-3 rounded-2xl border border-admin-border bg-admin-canvas p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-admin-cream">
                 Langkah 1 — Pindai Kode QR
               </p>
-              <p className="text-xs text-copy-muted">
+              <p className="text-xs text-admin-fg-muted">
                 Pindai QR di bawah dengan aplikasi authenticator Anda (issuer:{" "}
-                <span className="font-semibold text-copy-primary">
+                <span className="font-semibold text-admin-fg">
                   Kopi Rakyat
                 </span>
                 ).
@@ -748,10 +748,10 @@ export function AccountSecurityTab({
                 <TotpQrCode value={setupData.totpURI} sizePx={192} />
 
                 <div className="w-full min-w-0 flex-1 space-y-2.5">
-                  <p className="text-xs font-semibold text-copy-primary">
+                  <p className="text-xs font-semibold text-admin-fg">
                     Atau masukkan kode rahasia manual:
                   </p>
-                  <div className="rounded-xl border border-surface-border bg-surface px-3 py-2 font-mono text-xs break-all text-copy-primary select-all">
+                  <div className="rounded-xl border border-admin-border bg-admin-surface px-3 py-2 font-mono text-xs break-all text-admin-fg select-all">
                     {setupData.secret ?? "Tidak tersedia"}
                   </div>
                   {setupData.secret ? (
@@ -765,12 +765,12 @@ export function AccountSecurityTab({
                           setCopiedSecret,
                         )
                       }
-                      className="rounded-xl border-surface-border bg-surface text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                      className="rounded-xl border-admin-border bg-admin-surface text-xs font-semibold text-admin-fg hover:bg-admin-subtle"
                     >
                       {copiedSecret ? (
                         <>
                           <Check
-                            className="size-3.5 text-success"
+                            className="size-3.5 text-admin-success"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />
@@ -793,38 +793,38 @@ export function AccountSecurityTab({
             </div>
 
             {/* One-Time 10 Backup Codes */}
-            <div className="space-y-3 rounded-2xl border border-accent/35 bg-accent-dim/55 p-4">
+            <div className="space-y-3 rounded-2xl border border-admin-warning-border bg-admin-warning-tint p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <KeyRound
-                    className="size-4 text-accent"
+                    className="size-4 text-admin-warning"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
-                  <p className="text-xs font-bold uppercase tracking-wider text-brand">
+                  <p className="text-xs font-bold uppercase tracking-wider text-admin-cream">
                     Langkah 2 — Simpan 10 Kode Cadangan
                   </p>
                 </div>
                 <Badge
                   variant="secondary"
-                  className="rounded-md bg-surface px-2 py-0.5 text-[11px] font-semibold text-accent"
+                  className="rounded-md bg-admin-surface px-2 py-0.5 text-[11px] font-semibold text-admin-warning"
                 >
                   Ditampilkan satu kali saja
                 </Badge>
               </div>
 
-              <p className="text-xs text-copy-muted">
+              <p className="text-xs text-admin-fg-muted">
                 Simpan kode ini sekarang di tempat yang aman. Anda tidak dapat
                 melihatnya kembali setelah langkah ini selesai.
               </p>
 
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-surface-border bg-surface p-3 font-mono text-xs text-copy-primary tabular-nums">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-admin-border bg-admin-surface p-3 font-mono text-xs text-admin-fg tabular-nums">
                 {setupData.backupCodes.map((code, index) => (
                   <div
                     key={code}
-                    className="flex items-center gap-2 rounded-lg bg-base/70 px-2.5 py-1.5"
+                    className="flex items-center gap-2 rounded-lg bg-admin-canvas px-2.5 py-1.5"
                   >
-                    <span className="text-[10px] text-copy-muted">
+                    <span className="text-[10px] text-admin-fg-muted">
                       {String(index + 1).padStart(2, "0")}.
                     </span>
                     <span className="font-semibold select-all">{code}</span>
@@ -843,12 +843,12 @@ export function AccountSecurityTab({
                       setCopiedBackupCodes,
                     )
                   }
-                  className="rounded-xl border-surface-border bg-surface text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                  className="rounded-xl border-admin-border bg-admin-surface text-xs font-semibold text-admin-fg hover:bg-admin-subtle"
                 >
                   {copiedBackupCodes ? (
                     <>
                       <Check
-                        className="size-3.5 text-success"
+                        className="size-3.5 text-admin-success"
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
@@ -873,7 +873,7 @@ export function AccountSecurityTab({
                   onClick={() =>
                     downloadBackupCodesTxt(setupData.backupCodes, adminEmail)
                   }
-                  className="rounded-xl border-surface-border bg-surface text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                  className="rounded-xl border-admin-border bg-admin-surface text-xs font-semibold text-admin-fg hover:bg-admin-subtle"
                 >
                   <Download
                     className="size-3.5"
@@ -884,7 +884,7 @@ export function AccountSecurityTab({
                 </Button>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-surface-border bg-surface px-3 py-2.5 text-xs text-copy-primary">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-admin-border bg-admin-surface px-3 py-2.5 text-xs text-admin-fg">
                 <input
                   type="checkbox"
                   checked={backupCodesSaved}
@@ -901,16 +901,16 @@ export function AccountSecurityTab({
             {/* Step 3: Verify 6-digit TOTP */}
             <form
               onSubmit={handleVerifyTwoFactorSetup}
-              className="space-y-3 rounded-2xl border border-surface-border bg-base/70 p-4"
+              className="space-y-3 rounded-2xl border border-admin-border bg-admin-canvas p-4"
               noValidate
             >
-              <p className="text-xs font-bold uppercase tracking-wider text-brand">
+              <p className="text-xs font-bold uppercase tracking-wider text-admin-cream">
                 Langkah 3 — Verifikasi Kode 6 Digit
               </p>
               <div className="space-y-1.5">
                 <Label
                   htmlFor={`${idPrefix}-verify-totp`}
-                  className="text-xs font-medium text-copy-primary"
+                  className="text-xs font-medium text-admin-fg"
                 >
                   Kode Authenticator (6 digit)
                 </Label>
@@ -926,7 +926,7 @@ export function AccountSecurityTab({
                   onChange={(e) =>
                     setVerifyCode(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
-                  className="h-11 rounded-lg border-surface-border bg-surface text-center font-mono text-lg font-bold tracking-[0.35em] tabular-nums"
+                  className="h-11 rounded-lg border-admin-border bg-admin-surface text-center font-mono text-lg font-bold tracking-[0.35em] tabular-nums"
                 />
               </div>
 
@@ -935,7 +935,7 @@ export function AccountSecurityTab({
                   type="submit"
                   disabled={isVerifyingSetup || !backupCodesSaved}
                   aria-busy={isVerifyingSetup}
-                  className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+                  className="min-h-11 rounded-xl bg-admin-copper px-4 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
                 >
                   {isVerifyingSetup ? (
                     <>
@@ -956,7 +956,7 @@ export function AccountSecurityTab({
                   variant="outline"
                   disabled={isVerifyingSetup}
                   onClick={handleCancelSetup}
-                  className="h-10 rounded-xl border-surface-border bg-surface px-4 text-sm font-medium text-copy-primary hover:bg-surface-muted"
+                  className="min-h-11 rounded-xl border-admin-border bg-admin-surface px-4 text-sm font-medium text-admin-fg hover:bg-admin-subtle"
                 >
                   Batalkan
                 </Button>
@@ -967,16 +967,16 @@ export function AccountSecurityTab({
       </section>
 
       {/* Panel 2: Ubah Kata Sandi */}
-      <section className="flex flex-col rounded-2xl border border-surface-border bg-surface p-5 sm:p-6">
+      <section className="flex flex-col rounded-2xl border border-admin-border bg-admin-surface p-5 sm:p-6">
         <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-brand">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-admin-subtle text-admin-cream">
             <Lock className="size-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-[1rem] font-bold text-copy-primary">
+            <h2 className="text-[1rem] font-bold text-admin-fg">
               Ubah Kata Sandi
             </h2>
-            <p className="mt-0.5 text-xs text-copy-muted">
+            <p className="mt-0.5 text-xs text-admin-fg-muted">
               Perbarui kata sandi akun admin secara berkala untuk menjaga
               keamanan akses.
             </p>
@@ -991,8 +991,8 @@ export function AccountSecurityTab({
             className={cn(
               "mb-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm",
               passwordBanner.type === "success"
-                ? "border-success/25 bg-success/10 text-success"
-                : "border-danger/25 bg-danger/10 text-danger",
+                ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+                : "border-admin-danger/45 bg-admin-danger-tint text-admin-danger",
             )}
           >
             {passwordBanner.type === "success" ? (
@@ -1021,7 +1021,7 @@ export function AccountSecurityTab({
           <div className="space-y-1.5">
             <Label
               htmlFor={`${idPrefix}-current-password`}
-              className="text-sm font-medium text-copy-primary"
+              className="text-sm font-medium text-admin-fg"
             >
               Kata Sandi Saat Ini
             </Label>
@@ -1035,7 +1035,7 @@ export function AccountSecurityTab({
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 aria-invalid={Boolean(firstPasswordError("currentPassword"))}
-                className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm"
+                className="min-h-11 rounded-xl border-admin-border bg-admin-surface min-h-11 pl-3.5 pr-12 text-sm"
               />
               <PasswordToggleButton
                 visible={showCurrentPassword}
@@ -1045,7 +1045,7 @@ export function AccountSecurityTab({
               />
             </div>
             {firstPasswordError("currentPassword") ? (
-              <p role="alert" className="text-xs font-medium text-danger">
+              <p role="alert" className="text-xs font-medium text-admin-danger">
                 {firstPasswordError("currentPassword")}
               </p>
             ) : null}
@@ -1055,7 +1055,7 @@ export function AccountSecurityTab({
           <div className="space-y-1.5">
             <Label
               htmlFor={`${idPrefix}-new-password`}
-              className="text-sm font-medium text-copy-primary"
+              className="text-sm font-medium text-admin-fg"
             >
               Kata Sandi Baru
             </Label>
@@ -1069,7 +1069,7 @@ export function AccountSecurityTab({
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 aria-invalid={Boolean(firstPasswordError("newPassword"))}
-                className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm"
+                className="min-h-11 rounded-xl border-admin-border bg-admin-surface min-h-11 pl-3.5 pr-12 text-sm"
               />
               <PasswordToggleButton
                 visible={showNewPassword}
@@ -1079,7 +1079,7 @@ export function AccountSecurityTab({
               />
             </div>
             {firstPasswordError("newPassword") ? (
-              <p role="alert" className="text-xs font-medium text-danger">
+              <p role="alert" className="text-xs font-medium text-admin-danger">
                 {firstPasswordError("newPassword")}
               </p>
             ) : null}
@@ -1089,7 +1089,7 @@ export function AccountSecurityTab({
           <div className="space-y-1.5">
             <Label
               htmlFor={`${idPrefix}-confirm-password`}
-              className="text-sm font-medium text-copy-primary"
+              className="text-sm font-medium text-admin-fg"
             >
               Konfirmasi Kata Sandi Baru
             </Label>
@@ -1103,7 +1103,7 @@ export function AccountSecurityTab({
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 aria-invalid={Boolean(firstPasswordError("confirmPassword"))}
-                className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm"
+                className="min-h-11 rounded-xl border-admin-border bg-admin-surface min-h-11 pl-3.5 pr-12 text-sm"
               />
               <PasswordToggleButton
                 visible={showConfirmPassword}
@@ -1113,22 +1113,22 @@ export function AccountSecurityTab({
               />
             </div>
             {firstPasswordError("confirmPassword") ? (
-              <p role="alert" className="text-xs font-medium text-danger">
+              <p role="alert" className="text-xs font-medium text-admin-danger">
                 {firstPasswordError("confirmPassword")}
               </p>
             ) : null}
           </div>
 
           {/* Password Policy Guidance */}
-          <div className="rounded-xl border border-surface-border bg-base/70 p-3.5 text-xs">
-            <p className="font-semibold text-copy-primary">
+          <div className="rounded-xl border border-admin-border bg-admin-canvas p-3.5 text-xs">
+            <p className="font-semibold text-admin-fg">
               Ketentuan Kata Sandi Kuat
             </p>
-            <ul className="mt-1.5 space-y-1 text-copy-muted">
+            <ul className="mt-1.5 space-y-1 text-admin-fg-muted">
               <li
                 className={cn(
                   "flex items-center gap-2",
-                  hasMinLength ? "font-medium text-success" : "",
+                  hasMinLength ? "font-medium text-admin-success" : "",
                 )}
               >
                 <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1138,7 +1138,7 @@ export function AccountSecurityTab({
                 className={cn(
                   "flex items-center gap-2",
                   hasLetter && hasDigitOrSymbol
-                    ? "font-medium text-success"
+                    ? "font-medium text-admin-success"
                     : "",
                 )}
               >
@@ -1148,7 +1148,7 @@ export function AccountSecurityTab({
               <li
                 className={cn(
                   "flex items-center gap-2",
-                  passwordsMatch ? "font-medium text-success" : "",
+                  passwordsMatch ? "font-medium text-admin-success" : "",
                 )}
               >
                 <Check className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1157,7 +1157,7 @@ export function AccountSecurityTab({
             </ul>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-surface-border bg-surface-muted/45 px-3.5 py-2.5 text-sm text-copy-primary">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-admin-border bg-admin-subtle/60 px-3.5 py-2.5 text-sm text-admin-fg">
             <input
               type="checkbox"
               checked={revokeOtherSessions}
@@ -1174,7 +1174,7 @@ export function AccountSecurityTab({
             type="submit"
             disabled={isChangingPassword}
             aria-busy={isChangingPassword}
-            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+            className="min-h-11 rounded-xl bg-admin-copper px-5 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
           >
             {isChangingPassword ? (
               <>
@@ -1194,27 +1194,27 @@ export function AccountSecurityTab({
 
       {/* Dialog: Buat Ulang Kode Cadangan */}
       <Dialog open={regenDialogOpen} onOpenChange={handleCloseRegenDialog}>
-        <DialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-lg">
+        <DialogContent className="admin-console-dark rounded-3xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-lg">
           {regeneratedCodes ? (
             <>
               <DialogHeader>
-                <DialogTitle className="text-[1rem] font-bold text-copy-primary">
+                <DialogTitle className="text-[1rem] font-bold text-admin-fg">
                   Kode Cadangan Baru (Simpan Sekarang)
                 </DialogTitle>
-                <DialogDescription className="text-sm text-copy-muted">
+                <DialogDescription className="text-sm text-admin-fg-muted">
                   10 kode cadangan baru ini hanya ditampilkan satu kali. Semua
                   kode cadangan sebelumnya sudah tidak berlaku.
                 </DialogDescription>
               </DialogHeader>
 
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-surface-border bg-base/70 p-3 font-mono text-xs text-copy-primary tabular-nums">
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-admin-border bg-admin-canvas p-3 font-mono text-xs text-admin-fg tabular-nums">
                   {regeneratedCodes.map((code, index) => (
                     <div
                       key={code}
-                      className="flex items-center gap-2 rounded-lg bg-surface px-2.5 py-1.5"
+                      className="flex items-center gap-2 rounded-lg bg-admin-surface px-2.5 py-1.5"
                     >
-                      <span className="text-[10px] text-copy-muted">
+                      <span className="text-[10px] text-admin-fg-muted">
                         {String(index + 1).padStart(2, "0")}.
                       </span>
                       <span className="font-semibold select-all">{code}</span>
@@ -1233,12 +1233,12 @@ export function AccountSecurityTab({
                         setCopiedRegenCodes,
                       )
                     }
-                    className="rounded-xl border-surface-border bg-surface text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                    className="rounded-xl border-admin-border bg-admin-surface text-xs font-semibold text-admin-fg hover:bg-admin-subtle"
                   >
                     {copiedRegenCodes ? (
                       <>
                         <Check
-                          className="size-3.5 text-success"
+                          className="size-3.5 text-admin-success"
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
@@ -1263,7 +1263,7 @@ export function AccountSecurityTab({
                     onClick={() =>
                       downloadBackupCodesTxt(regeneratedCodes, adminEmail)
                     }
-                    className="rounded-xl border-surface-border bg-surface text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                    className="rounded-xl border-admin-border bg-admin-surface text-xs font-semibold text-admin-fg hover:bg-admin-subtle"
                   >
                     <Download
                       className="size-3.5"
@@ -1279,7 +1279,7 @@ export function AccountSecurityTab({
                 <Button
                   type="button"
                   onClick={() => handleCloseRegenDialog(false)}
-                  className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+                  className="min-h-11 rounded-xl bg-admin-copper px-5 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
                 >
                   Selesai &amp; Tutup
                 </Button>
@@ -1288,10 +1288,10 @@ export function AccountSecurityTab({
           ) : (
             <form onSubmit={handleRegenerateBackupCodes} noValidate>
               <DialogHeader>
-                <DialogTitle className="text-[1rem] font-bold text-copy-primary">
+                <DialogTitle className="text-[1rem] font-bold text-admin-fg">
                   Buat Ulang Kode Cadangan 2FA
                 </DialogTitle>
-                <DialogDescription className="text-sm text-copy-muted">
+                <DialogDescription className="text-sm text-admin-fg-muted">
                   Tindakan ini akan mengganti seluruh kode cadangan lama dengan
                   10 kode baru. Masukkan kata sandi saat ini untuk melanjutkan.
                 </DialogDescription>
@@ -1301,7 +1301,7 @@ export function AccountSecurityTab({
                 {regenError ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-danger"
+                    className="flex items-start gap-2 rounded-xl border border-admin-danger/45 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-admin-danger"
                   >
                     <AlertCircle
                       className="mt-0.5 size-4 shrink-0"
@@ -1325,7 +1325,7 @@ export function AccountSecurityTab({
                       disabled={isRegenerating}
                       value={regenPassword}
                       onChange={(e) => setRegenPassword(e.target.value)}
-                      className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm"
+                      className="min-h-11 rounded-xl border-admin-border bg-admin-surface min-h-11 pl-3.5 pr-12 text-sm"
                     />
                     <PasswordToggleButton
                       visible={showRegenPassword}
@@ -1343,7 +1343,7 @@ export function AccountSecurityTab({
                   variant="outline"
                   disabled={isRegenerating}
                   onClick={() => handleCloseRegenDialog(false)}
-                  className="h-10 rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
+                  className="min-h-11 rounded-xl border-admin-border bg-admin-surface text-admin-fg hover:bg-admin-subtle"
                 >
                   Batal
                 </Button>
@@ -1351,7 +1351,7 @@ export function AccountSecurityTab({
                   type="submit"
                   disabled={isRegenerating}
                   aria-busy={isRegenerating}
-                  className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+                  className="min-h-11 rounded-xl bg-admin-copper px-4 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
                 >
                   {isRegenerating ? (
                     <>
@@ -1374,13 +1374,13 @@ export function AccountSecurityTab({
 
       {/* Dialog: Nonaktifkan 2FA */}
       <Dialog open={disableDialogOpen} onOpenChange={handleCloseDisableDialog}>
-        <DialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
+        <DialogContent className="admin-console-dark rounded-3xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-md">
           <form onSubmit={handleDisableTwoFactor} noValidate>
             <DialogHeader>
-              <DialogTitle className="text-[1rem] font-bold text-copy-primary">
+              <DialogTitle className="text-[1rem] font-bold text-admin-fg">
                 Nonaktifkan 2FA TOTP?
               </DialogTitle>
-              <DialogDescription className="text-sm text-copy-muted">
+              <DialogDescription className="text-sm text-admin-fg-muted">
                 Menonaktifkan 2FA akan menurunkan tingkat perlindungan akun
                 admin. Masukkan kata sandi saat ini untuk mengonfirmasi.
               </DialogDescription>
@@ -1390,7 +1390,7 @@ export function AccountSecurityTab({
               {disableError ? (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-danger"
+                  className="flex items-start gap-2 rounded-xl border border-admin-danger/45 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-admin-danger"
                 >
                   <AlertCircle
                     className="mt-0.5 size-4 shrink-0"
@@ -1414,7 +1414,7 @@ export function AccountSecurityTab({
                     disabled={isDisabling}
                     value={disablePassword}
                     onChange={(e) => setDisablePassword(e.target.value)}
-                    className="h-10 rounded-lg border-surface-border bg-surface pl-3 pr-10 text-sm"
+                    className="min-h-11 rounded-xl border-admin-border bg-admin-surface min-h-11 pl-3.5 pr-12 text-sm"
                   />
                   <PasswordToggleButton
                     visible={showDisablePassword}
@@ -1432,7 +1432,7 @@ export function AccountSecurityTab({
                 variant="outline"
                 disabled={isDisabling}
                 onClick={() => handleCloseDisableDialog(false)}
-                className="h-10 rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
+                className="min-h-11 rounded-xl border-admin-border bg-admin-surface text-admin-fg hover:bg-admin-subtle"
               >
                 Batal
               </Button>
@@ -1441,7 +1441,7 @@ export function AccountSecurityTab({
                 variant="destructive"
                 disabled={isDisabling}
                 aria-busy={isDisabling}
-                className="h-10 rounded-xl px-4 text-sm font-semibold"
+                className="min-h-11 rounded-xl px-4 text-sm font-semibold"
               >
                 {isDisabling ? (
                   <>

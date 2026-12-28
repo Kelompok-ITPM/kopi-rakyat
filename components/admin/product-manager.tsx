@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  useId,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  useTransition,
   type ChangeEvent,
   type FormEvent,
 } from "react";
@@ -13,14 +12,20 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Coffee,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
   ImagePlus,
-  Link2,
   Loader2,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
   Star,
   Trash2,
@@ -28,33 +33,27 @@ import {
   X,
 } from "lucide-react";
 import {
+  bulkDeleteProductsAction,
+  bulkToggleProductsAction,
   createProductAction,
   deleteProductAction,
+  duplicateProductAction,
+  reorderProductImagesAction,
   toggleProductStatusAction,
   updateProductAction,
 } from "@/app/actions/products";
 import { uploadImageAction } from "@/app/actions/uploads";
-import { isNextOptimizedImageUrl } from "@/components/storefront/product-card";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+  AdminConfirmDialog,
+  AdminDestructiveConfirmDialog,
+} from "@/components/admin/admin-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -65,42 +64,57 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { CoffeeSize, ProductCategory } from "@/generated/prisma/enums";
+import type { CoffeeSize, ProductCategory } from "@/generated/prisma/enums";
+import { downloadAdminExport } from "@/lib/admin-export-client";
 import {
   COFFEE_CATEGORIES,
   GRIND_OPTIONS,
-  MAX_IMAGE_FILE_SIZE_BYTES,
   type GrindOption,
 } from "@/lib/constants";
 import {
   COFFEE_SIZE_ORDER,
-  formatCoffeeSizeLabel,
   formatRupiah,
   slugifyProductName,
 } from "@/lib/format";
+
+const COFFEE_SIZE_LABELS: Record<CoffeeSize, string> = {
+  G100: "100gr",
+  G500: "500gr",
+  G1000: "1000gr",
+};
 import type { AdminProductItem } from "@/lib/queries/admin";
 import { cn } from "@/lib/utils";
+import { MAX_BULK_BATCH_SIZE } from "@/lib/validators/product";
+
+type HealthFilter = "ALL" | "no-image" | "no-tokopedia" | "incomplete-sizes";
+type StatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
+type FeaturedFilter = "ALL" | "FEATURED" | "STANDARD";
+type SortOption = "newest" | "name-asc" | "price-asc" | "price-desc";
+type DrawerTab = "basic" | "pricing" | "marketplace" | "media";
 
 interface ProductManagerProps {
   initialProducts: AdminProductItem[];
+  initialHealthFilter?: HealthFilter;
+  initialStatusFilter?: StatusFilter;
+  initialOpenNew?: boolean;
+  initialEditId?: string | null;
 }
 
-interface SizeDraft {
+interface FormSizeState {
   size: CoffeeSize;
   price: string;
   isAvailable: boolean;
 }
 
-interface ImageDraft {
-  localId: string;
+interface FormImageState {
+  id?: string;
   url: string;
   publicId: string | null;
   altText: string;
@@ -108,161 +122,246 @@ interface ImageDraft {
 }
 
 interface ProductFormState {
-  id: string | null;
   name: string;
   slug: string;
-  slugManuallyEdited: boolean;
   category: ProductCategory;
   origin: string;
   roastLevel: string;
   notes: string;
   description: string;
-  isFeatured: boolean;
-  isActive: boolean;
-  sizes: SizeDraft[];
   grindOptions: GrindOption[];
   shopeeUrl: string;
   tokopediaUrl: string;
-  images: ImageDraft[];
+  isFeatured: boolean;
+  isActive: boolean;
+  sizes: FormSizeState[];
+  images: FormImageState[];
 }
 
-interface FeedbackBanner {
-  type: "success" | "error";
-  message: string;
-}
+const STOREFRONT_BASE = (
+  process.env.NEXT_PUBLIC_STOREFRONT_URL || "http://localhost:3000/id"
+).replace(/\/+$/, "");
 
-const DEFAULT_SIZE_PRICES: Record<CoffeeSize, string> = {
-  [CoffeeSize.G100]: "25000",
-  [CoffeeSize.G500]: "95000",
-  [CoffeeSize.G1000]: "175000",
+const HEALTH_LABELS: Record<Exclude<HealthFilter, "ALL">, string> = {
+  "no-image": "Tanpa foto",
+  "no-tokopedia": "Tanpa Tokopedia",
+  "incomplete-sizes": "Harga < 3 ukuran",
 };
+
+const DRAWER_TABS: readonly { key: DrawerTab; label: string }[] = [
+  { key: "basic", label: "Info Dasar" },
+  { key: "pricing", label: "Harga & Gilingan" },
+  { key: "marketplace", label: "Marketplace" },
+  { key: "media", label: "Galeri Media" },
+];
 
 function createEmptyFormState(): ProductFormState {
   return {
-    id: null,
     name: "",
     slug: "",
-    slugManuallyEdited: false,
-    category: ProductCategory.Robusta,
-    origin: "Dampit, Kabupaten Malang",
-    roastLevel: "Medium Dark Roast",
+    category: "Robusta",
+    origin: "",
+    roastLevel: "Medium-Dark",
     notes: "",
     description: "",
+    grindOptions: ["Biji Utuh", "Kasar", "Sedang", "Halus"],
+    shopeeUrl: "",
+    tokopediaUrl: "",
     isFeatured: false,
     isActive: true,
     sizes: COFFEE_SIZE_ORDER.map((size) => ({
       size,
-      price: DEFAULT_SIZE_PRICES[size],
+      price: size === "G100" ? "35000" : size === "G500" ? "140000" : "260000",
       isAvailable: true,
     })),
-    grindOptions: [...GRIND_OPTIONS],
-    shopeeUrl: "",
-    tokopediaUrl: "",
     images: [],
   };
 }
 
-function createEditFormState(product: AdminProductItem): ProductFormState {
-  const existingSizes = new Map(product.sizes.map((item) => [item.size, item]));
-
+function productToFormState(product: AdminProductItem): ProductFormState {
+  const sizeByKey = new Map(product.sizes.map((s) => [s.size, s]));
   return {
-    id: product.id,
     name: product.name,
     slug: product.slug,
-    slugManuallyEdited: true,
     category: product.category,
     origin: product.origin,
     roastLevel: product.roastLevel,
     notes: product.notes,
     description: product.description,
+    grindOptions:
+      product.grindOptions.length > 0 ? product.grindOptions : ["Biji Utuh"],
+    shopeeUrl: product.shopeeUrl,
+    tokopediaUrl: product.tokopediaUrl ?? "",
     isFeatured: product.isFeatured,
     isActive: product.isActive,
     sizes: COFFEE_SIZE_ORDER.map((size) => {
-      const found = existingSizes.get(size);
+      const existing = sizeByKey.get(size);
       return {
         size,
-        price: found ? String(found.price) : DEFAULT_SIZE_PRICES[size],
-        isAvailable: found ? found.isAvailable : false,
+        price: existing ? String(existing.price) : "",
+        isAvailable: existing ? existing.isAvailable : true,
       };
     }),
-    grindOptions:
-      product.grindOptions.length > 0
-        ? [...product.grindOptions]
-        : [GRIND_OPTIONS[0]],
-    shopeeUrl: product.shopeeUrl,
-    tokopediaUrl: product.tokopediaUrl ?? "",
-    images: product.images.map((image, idx) => ({
-      localId: image.id || `img-${idx}`,
-      url: image.url,
-      publicId: image.publicId,
-      altText: image.altText,
-      isPrimary: image.isPrimary,
+    images: product.images.map((img) => ({
+      id: img.id,
+      url: img.url,
+      publicId: img.publicId,
+      altText: img.altText,
+      isPrimary: img.isPrimary,
     })),
   };
 }
 
-export function ProductManager({ initialProducts }: ProductManagerProps) {
-  const router = useRouter();
-  const [isRefreshing, startRefresh] = useTransition();
+function getMinAvailablePrice(product: AdminProductItem): number {
+  const avail = product.sizes.filter((s) => s.isAvailable && s.price > 0);
+  if (avail.length > 0) {
+    return Math.min(...avail.map((s) => s.price));
+  }
+  const all = product.sizes.filter((s) => s.price > 0);
+  return all.length > 0 ? Math.min(...all.map((s) => s.price)) : Number.MAX_SAFE_INTEGER;
+}
 
-  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState<ProductFormState>(() =>
-    createEmptyFormState(),
-  );
+function hasIncompleteSizes(product: AdminProductItem): boolean {
+  const avail = product.sizes.filter((s) => s.isAvailable && s.price > 0);
+  return product.sizes.length < 3 || avail.length < 3;
+}
+
+function getFieldTab(field: string): DrawerTab {
+  if (
+    field === "name" ||
+    field === "slug" ||
+    field === "category" ||
+    field === "origin" ||
+    field === "roastLevel" ||
+    field === "notes" ||
+    field === "description"
+  ) {
+    return "basic";
+  }
+  if (field === "sizes" || field === "grindOptions") {
+    return "pricing";
+  }
+  if (field === "shopeeUrl" || field === "tokopediaUrl") {
+    return "marketplace";
+  }
+  return "media";
+}
+
+export function ProductManager({
+  initialProducts,
+  initialHealthFilter = "ALL",
+  initialStatusFilter = "ALL",
+  initialOpenNew = false,
+  initialEditId = null,
+}: ProductManagerProps) {
+  const router = useRouter();
+  const [products, setProducts] = useState<AdminProductItem[]>(initialProducts);
+  const [prevInitialProducts, setPrevInitialProducts] =
+    useState<AdminProductItem[]>(initialProducts);
+  if (prevInitialProducts !== initialProducts) {
+    setPrevInitialProducts(initialProducts);
+    setProducts(initialProducts);
+  }
+
+  // Filters & sorting
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<"ALL" | ProductCategory>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter);
+  const [featuredFilter, setFeaturedFilter] = useState<FeaturedFilter>("ALL");
+  const [healthFilter, setHealthFilter] = useState<HealthFilter>(initialHealthFilter);
+  const [sortOption, setSortOption] = useState<SortOption>("newest");
+
+  // Feedback banner
+  const [banner, setBanner] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  // Selection for bulk actions
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Export state
+  const [pendingExportFormat, setPendingExportFormat] = useState<"csv" | "json" | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  // Row / Bulk confirm dialogs
+  const [deleteTarget, setDeleteTarget] = useState<AdminProductItem | null>(null);
+  const [isDeletingSingle, setIsDeletingSingle] = useState(false);
+  const [bulkLevel1Action, setBulkLevel1Action] = useState<
+    null | "activate" | "deactivate" | "feature"
+  >(null);
+  const [isBulkRunning, setIsBulkRunning] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [busyRowId, setBusyRowId] = useState<string | null>(null);
+
+  // Slide-over drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<AdminProductItem | null>(null);
+  const [activeTab, setActiveTab] = useState<DrawerTab>("basic");
+  const [form, setForm] = useState<ProductFormState>(createEmptyFormState);
+  const [slugTouched, setSlugTouched] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
 
+  // Media upload
   const [externalImageUrl, setExternalImageUrl] = useState("");
-  const [mediaError, setMediaError] = useState<string | null>(null);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [mediaAnnouncement, setMediaAnnouncement] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const deepLinkHandledRef = useRef(false);
 
-  const [pendingToggleKey, setPendingToggleKey] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AdminProductItem | null>(
-    null,
-  );
-  const [isDeleting, setIsDeleting] = useState(false);
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return;
+    if (initialOpenNew) {
+      deepLinkHandledRef.current = true;
+      openCreateDrawer();
+      return;
+    }
+    if (initialEditId) {
+      const target = initialProducts.find((p) => p.id === initialEditId);
+      if (target) {
+        deepLinkHandledRef.current = true;
+        openEditDrawer(target);
+      }
+    }
+  }, [initialEditId, initialOpenNew, initialProducts]);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [featuredFilter, setFeaturedFilter] = useState<string>("ALL");
+  function openCreateDrawer() {
+    setEditingProduct(null);
+    setForm(createEmptyFormState());
+    setSlugTouched(false);
+    setActiveTab("basic");
+    setFormError(null);
+    setFieldErrors({});
+    setMediaAnnouncement("");
+    setMobilePreviewOpen(false);
+    setDrawerOpen(true);
+  }
 
-  const formIdPrefix = useId();
-  const activeCount = initialProducts.filter((p) => p.isActive).length;
+  function openEditDrawer(product: AdminProductItem) {
+    setEditingProduct(product);
+    setForm(productToFormState(product));
+    setSlugTouched(true);
+    setActiveTab("basic");
+    setFormError(null);
+    setFieldErrors({});
+    setMediaAnnouncement("");
+    setMobilePreviewOpen(false);
+    setDrawerOpen(true);
+  }
 
-  const hasActiveFilters =
-    searchQuery.trim() !== "" ||
-    categoryFilter !== "ALL" ||
-    statusFilter !== "ALL" ||
-    featuredFilter !== "ALL";
+  const counts = useMemo(() => {
+    const active = products.filter((p) => p.isActive).length;
+    return { active, inactive: products.length - active, total: products.length };
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-
-    return initialProducts.filter((product) => {
-      if (categoryFilter !== "ALL" && product.category !== categoryFilter) {
-        return false;
-      }
-
-      if (statusFilter === "ACTIVE" && !product.isActive) {
-        return false;
-      }
-      if (statusFilter === "INACTIVE" && product.isActive) {
-        return false;
-      }
-
-      if (featuredFilter === "FEATURED" && !product.isFeatured) {
-        return false;
-      }
-      if (featuredFilter === "STANDARD" && product.isFeatured) {
-        return false;
-      }
-
-      if (normalizedQuery) {
-        const haystack = [
+    const q = searchQuery.trim().toLowerCase();
+    const list = products.filter((product) => {
+      if (q) {
+        const hay = [
           product.name,
           product.slug,
           product.origin,
@@ -271,198 +370,377 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
         ]
           .join(" ")
           .toLowerCase();
-        if (!haystack.includes(normalizedQuery)) {
-          return false;
-        }
+        if (!hay.includes(q)) return false;
       }
-
+      if (categoryFilter !== "ALL" && product.category !== categoryFilter) {
+        return false;
+      }
+      if (statusFilter === "ACTIVE" && !product.isActive) return false;
+      if (statusFilter === "INACTIVE" && product.isActive) return false;
+      if (featuredFilter === "FEATURED" && !product.isFeatured) return false;
+      if (featuredFilter === "STANDARD" && product.isFeatured) return false;
+      if (healthFilter === "no-image" && product.images.length > 0) return false;
+      if (healthFilter === "no-tokopedia" && Boolean(product.tokopediaUrl)) return false;
+      if (healthFilter === "incomplete-sizes" && !hasIncompleteSizes(product)) return false;
       return true;
     });
+
+    const sorted = [...list];
+    if (sortOption === "name-asc") {
+      sorted.sort((a, b) => a.name.localeCompare(b.name, "id"));
+    } else if (sortOption === "price-asc") {
+      sorted.sort((a, b) => getMinAvailablePrice(a) - getMinAvailablePrice(b));
+    } else if (sortOption === "price-desc") {
+      sorted.sort((a, b) => getMinAvailablePrice(b) - getMinAvailablePrice(a));
+    } else {
+      sorted.sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    }
+    return sorted;
   }, [
-    initialProducts,
+    products,
     searchQuery,
     categoryFilter,
     statusFilter,
     featuredFilter,
+    healthFilter,
+    sortOption,
   ]);
 
-  const handleResetFilters = () => {
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    categoryFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    featuredFilter !== "ALL" ||
+    healthFilter !== "ALL";
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedSet.has(p.id)),
+    [products, selectedSet],
+  );
+
+  const selectableFilteredIds = useMemo(
+    () => filteredProducts.slice(0, MAX_BULK_BATCH_SIZE).map((p) => p.id),
+    [filteredProducts],
+  );
+  const allFilteredSelected =
+    selectableFilteredIds.length > 0 &&
+    selectableFilteredIds.every((id) => selectedSet.has(id));
+
+  function toggleSelectAllFiltered() {
+    if (allFilteredSelected) {
+      setSelectedIds([]);
+      return;
+    }
+    setSelectedIds(selectableFilteredIds);
+  }
+
+  function toggleSelectRow(id: string) {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id);
+      }
+      if (prev.length >= MAX_BULK_BATCH_SIZE) {
+        setBanner({
+          type: "error",
+          message: `Maksimal ${MAX_BULK_BATCH_SIZE} produk dapat dipilih sekaligus.`,
+        });
+        return prev;
+      }
+      return [...prev, id];
+    });
+  }
+
+  function resetFilters() {
     setSearchQuery("");
     setCategoryFilter("ALL");
     setStatusFilter("ALL");
     setFeaturedFilter("ALL");
-  };
+    setHealthFilter("ALL");
+    setSortOption("newest");
+  }
 
-  const openCreateDialog = () => {
-    setForm(createEmptyFormState());
-    setFormError(null);
-    setFieldErrors({});
-    setMediaError(null);
-    setExternalImageUrl("");
-    setDialogOpen(true);
-  };
-
-  const openEditDialog = (product: AdminProductItem) => {
-    setForm(createEditFormState(product));
-    setFormError(null);
-    setFieldErrors({});
-    setMediaError(null);
-    setExternalImageUrl("");
-    setDialogOpen(true);
-  };
-
-  const handleNameChange = (value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      name: value,
-      slug: prev.slugManuallyEdited ? prev.slug : slugifyProductName(value),
-    }));
-  };
-
-  const handleSizePriceChange = (size: CoffeeSize, rawValue: string) => {
-    const digitsOnly = rawValue.replace(/[^\d]/g, "");
-    setForm((prev) => ({
-      ...prev,
-      sizes: prev.sizes.map((item) =>
-        item.size === size ? { ...item, price: digitsOnly } : item,
-      ),
-    }));
-  };
-
-  const handleSizeAvailabilityToggle = (size: CoffeeSize) => {
-    setForm((prev) => ({
-      ...prev,
-      sizes: prev.sizes.map((item) =>
-        item.size === size ? { ...item, isAvailable: !item.isAvailable } : item,
-      ),
-    }));
-  };
-
-  const handleGrindToggle = (option: GrindOption) => {
-    setForm((prev) => {
-      const exists = prev.grindOptions.includes(option);
-      const next = exists
-        ? prev.grindOptions.filter((item) => item !== option)
-        : [...prev.grindOptions, option];
-      return { ...prev, grindOptions: next };
+  async function handleConfirmExport() {
+    if (!pendingExportFormat) return;
+    setIsExporting(true);
+    const res = await downloadAdminExport({
+      resource: "products",
+      format: pendingExportFormat,
+      q: searchQuery.trim() || undefined,
+      category: categoryFilter,
+      status: statusFilter,
+      featured: featuredFilter,
+      health: healthFilter,
+      sort: sortOption,
     });
-  };
+    setIsExporting(false);
+    setPendingExportFormat(null);
+    if (res.ok) {
+      setBanner({
+        type: "success",
+        message: `File ekspor berhasil diunduh: ${res.filename}`,
+      });
+    } else {
+      setBanner({ type: "error", message: res.error });
+    }
+  }
 
-  const appendImageDraft = (url: string, publicId: string | null) => {
+  async function handleQuickToggle(
+    product: AdminProductItem,
+    field: "isActive" | "isFeatured",
+  ) {
+    setBusyRowId(product.id);
+    setBanner(null);
+    const nextValue = !product[field];
+    const result = await toggleProductStatusAction({
+      id: product.id,
+      field,
+      value: nextValue,
+    });
+    setBusyRowId(null);
+
+    if (!result.ok) {
+      setBanner({ type: "error", message: result.error });
+      return;
+    }
+
+    setProducts((prev) =>
+      prev.map((item) =>
+        item.id === product.id ? { ...item, [field]: nextValue } : item,
+      ),
+    );
+    setBanner({
+      type: "success",
+      message: `Produk "${product.name}" diperbarui (${field === "isActive" ? (nextValue ? "Aktif" : "Nonaktif") : nextValue ? "Unggulan" : "Biasa"}).`,
+    });
+    router.refresh();
+  }
+
+  async function handleDuplicate(product: AdminProductItem) {
+    setBusyRowId(product.id);
+    setBanner(null);
+    const result = await duplicateProductAction({ id: product.id });
+    setBusyRowId(null);
+
+    if (!result.ok) {
+      setBanner({ type: "error", message: result.error });
+      return;
+    }
+
+    setBanner({
+      type: "success",
+      message: `Salinan draft "${result.data.name}" berhasil dibuat (status Nonaktif).`,
+    });
+    router.refresh();
+  }
+
+  async function handleConfirmDeleteSingle() {
+    if (!deleteTarget) return;
+    setIsDeletingSingle(true);
+    const res = await deleteProductAction({ id: deleteTarget.id });
+    setIsDeletingSingle(false);
+
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
+      setDeleteTarget(null);
+      return;
+    }
+
+    setProducts((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+    setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+    setBanner({
+      type: "success",
+      message: `Produk "${deleteTarget.name}" berhasil dihapus.`,
+    });
+    setDeleteTarget(null);
+    router.refresh();
+  }
+
+  async function handleBulkLevel1Confirm() {
+    if (!bulkLevel1Action || selectedIds.length === 0) return;
+    setIsBulkRunning(true);
+    const field = bulkLevel1Action === "feature" ? "isFeatured" : "isActive";
+    const value = bulkLevel1Action !== "deactivate";
+
+    const res = await bulkToggleProductsAction({
+      ids: selectedIds,
+      field,
+      value,
+    });
+    setIsBulkRunning(false);
+    setBulkLevel1Action(null);
+
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
+      return;
+    }
+
+    setProducts((prev) =>
+      prev.map((item) =>
+        selectedSet.has(item.id) ? { ...item, [field]: value } : item,
+      ),
+    );
+    setSelectedIds([]);
+    setBanner({
+      type: "success",
+      message: `${res.data.affectedCount} produk berhasil diperbarui.`,
+    });
+    router.refresh();
+  }
+
+  async function handleBulkDeleteConfirm(confirmationText: "HAPUS") {
+    if (selectedIds.length === 0) return;
+    setIsBulkRunning(true);
+    const res = await bulkDeleteProductsAction({
+      ids: selectedIds,
+      confirmationText,
+    });
+    setIsBulkRunning(false);
+    setBulkDeleteOpen(false);
+
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
+      return;
+    }
+
+    setProducts((prev) => prev.filter((item) => !selectedSet.has(item.id)));
+    setSelectedIds([]);
+    setBanner({
+      type: "success",
+      message: `${res.data.deletedCount} produk berhasil dihapus permanen.`,
+    });
+    router.refresh();
+  }
+
+  // Media Handlers
+  async function handleFileUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setIsUploadingMedia(true);
+    setFormError(null);
+    const fd = new FormData();
+    fd.set("file", file);
+    const res = await uploadImageAction(fd);
+    setIsUploadingMedia(false);
+
+    if (!res.ok) {
+      setFormError(res.error);
+      return;
+    }
+
     setForm((prev) => {
-      const defaultAlt = prev.name.trim()
-        ? `Kemasan kopi ${prev.name.trim()} Kopi Rakyat`
-        : "Foto produk Kopi Rakyat";
-      const nextImage: ImageDraft = {
-        localId: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        url,
-        publicId,
-        altText: defaultAlt,
-        isPrimary: prev.images.length === 0,
-      };
+      const hasPrimary = prev.images.some((img) => img.isPrimary);
       return {
         ...prev,
-        images: [...prev.images, nextImage],
+        images: [
+          ...prev.images,
+          {
+            url: res.data.url,
+            publicId: res.data.publicId,
+            altText: prev.name.trim() || "Foto produk Kopi Rakyat",
+            isPrimary: !hasPrimary,
+          },
+        ],
       };
     });
-  };
+    setMediaAnnouncement("Foto berhasil diunggah ke galeri produk.");
+  }
 
-  const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-
-    setMediaError(null);
-
-    if (file.size > MAX_IMAGE_FILE_SIZE_BYTES) {
-      setMediaError("Ukuran file gambar maksimal 5 MB.");
-      event.target.value = "";
-      return;
-    }
-
-    setIsUploadingMedia(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const result = await uploadImageAction(formData);
-      if (!result.ok) {
-        setMediaError(result.error);
-        return;
-      }
-
-      appendImageDraft(result.data.url, result.data.publicId);
-    } catch {
-      setMediaError("Gagal mengunggah gambar. Silakan coba lagi.");
-    } finally {
-      setIsUploadingMedia(false);
-      event.target.value = "";
-    }
-  };
-
-  const handleAddExternalUrl = async () => {
+  async function handleAddExternalUrl() {
     const trimmed = externalImageUrl.trim();
-    if (!trimmed) {
-      setMediaError("Masukkan URL gambar HTTPS terlebih dahulu.");
-      return;
-    }
+    if (!trimmed) return;
 
-    setMediaError(null);
     setIsUploadingMedia(true);
-    try {
-      const formData = new FormData();
-      formData.append("externalUrl", trimmed);
+    setFormError(null);
+    const fd = new FormData();
+    fd.set("externalUrl", trimmed);
+    const res = await uploadImageAction(fd);
+    setIsUploadingMedia(false);
 
-      const result = await uploadImageAction(formData);
-      if (!result.ok) {
-        setMediaError(result.error);
-        return;
-      }
-
-      appendImageDraft(result.data.url, result.data.publicId);
-      setExternalImageUrl("");
-    } catch {
-      setMediaError("Gagal memvalidasi URL gambar. Silakan coba lagi.");
-    } finally {
-      setIsUploadingMedia(false);
-    }
-  };
-
-  const handleSetPrimaryImage = (localId: string) => {
-    setForm((prev) => ({
-      ...prev,
-      images: prev.images.map((img) => ({
-        ...img,
-        isPrimary: img.localId === localId,
-      })),
-    }));
-  };
-
-  const handleUpdateImageAlt = (localId: string, altText: string) => {
-    setForm((prev) => ({
-      ...prev,
-      images: prev.images.map((img) =>
-        img.localId === localId ? { ...img, altText } : img,
-      ),
-    }));
-  };
-
-  const handleRemoveImage = (localId: string) => {
-    setForm((prev) => {
-      const remaining = prev.images.filter((img) => img.localId !== localId);
-      if (remaining.length > 0 && !remaining.some((img) => img.isPrimary)) {
-        remaining[0] = { ...remaining[0], isPrimary: true };
-      }
-      return { ...prev, images: remaining };
-    });
-  };
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (isSaving || isUploadingMedia) {
+    if (!res.ok) {
+      setFormError(res.error);
       return;
     }
+
+    setExternalImageUrl("");
+    setForm((prev) => {
+      const hasPrimary = prev.images.some((img) => img.isPrimary);
+      return {
+        ...prev,
+        images: [
+          ...prev.images,
+          {
+            url: res.data.url,
+            publicId: res.data.publicId,
+            altText: prev.name.trim() || "Foto produk Kopi Rakyat",
+            isPrimary: !hasPrimary,
+          },
+        ],
+      };
+    });
+    setMediaAnnouncement("URL gambar berhasil ditambahkan ke galeri produk.");
+  }
+
+  async function persistReorderIfSaved(nextImages: FormImageState[]) {
+    if (!editingProduct) return;
+    const allHaveIds = nextImages.every((img) => Boolean(img.id));
+    if (!allHaveIds) return;
+    if (nextImages.length !== editingProduct.images.length) return;
+
+    const existingIdSet = new Set(editingProduct.images.map((i) => i.id));
+    const isSameSet = nextImages.every((i) => i.id && existingIdSet.has(i.id));
+    if (!isSameSet) return;
+
+    const primary = nextImages.find((i) => i.isPrimary) ?? nextImages[0];
+    const res = await reorderProductImagesAction({
+      productId: editingProduct.id,
+      orderedImageIds: nextImages.map((i) => i.id!),
+      primaryImageId: primary?.id ?? null,
+    });
+    if (res.ok) {
+      router.refresh();
+    }
+  }
+
+  function handleMoveImage(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= form.images.length) return;
+    const next = [...form.images];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    setForm((prev) => ({ ...prev, images: next }));
+    setMediaAnnouncement(`Foto dipindahkan ke urutan ${target + 1}.`);
+    void persistReorderIfSaved(next);
+  }
+
+  function handleSetPrimaryImage(index: number) {
+    const next = [...form.images];
+    const [selected] = next.splice(index, 1);
+    const reordered = [{ ...selected, isPrimary: true }, ...next.map((img) => ({ ...img, isPrimary: false }))];
+    setForm((prev) => ({ ...prev, images: reordered }));
+    setMediaAnnouncement("Foto ditetapkan sebagai gambar utama (urutan 1).");
+    void persistReorderIfSaved(reordered);
+  }
+
+  function handleRemoveImage(index: number) {
+    setForm((prev) => {
+      const next = prev.images.filter((_, idx) => idx !== index);
+      if (next.length > 0 && !next.some((img) => img.isPrimary)) {
+        next[0] = { ...next[0], isPrimary: true };
+      }
+      return { ...prev, images: next };
+    });
+    setMediaAnnouncement("Foto dihapus dari daftar.");
+  }
+
+  async function handleSubmitProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving) return;
 
     setFormError(null);
     setFieldErrors({});
@@ -470,7 +748,7 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
 
     const payload = {
       name: form.name,
-      slug: form.slug,
+      slug: form.slug || slugifyProductName(form.name),
       category: form.category,
       origin: form.origin,
       roastLevel: form.roastLevel,
@@ -479,1325 +757,1528 @@ export function ProductManager({ initialProducts }: ProductManagerProps) {
       grindOptions: form.grindOptions,
       shopeeUrl: form.shopeeUrl,
       tokopediaUrl: form.tokopediaUrl.trim() || null,
-      sizes: form.sizes.map((size) => ({
-        size: size.size,
-        price: Number(size.price || 0),
-        isAvailable: size.isAvailable,
-      })),
-      images: form.images.map((img, index) => ({
-        url: img.url,
-        publicId: img.publicId,
-        altText:
-          img.altText.trim() ||
-          `Kemasan kopi ${form.name.trim() || "Kopi Rakyat"}`,
-        sortOrder: index,
-        isPrimary: img.isPrimary,
-      })),
       isFeatured: form.isFeatured,
       isActive: form.isActive,
+      sizes: form.sizes.map((s) => ({
+        size: s.size,
+        price: Number(s.price),
+        isAvailable: s.isAvailable,
+      })),
+      images: form.images.map((img, idx) => ({
+        url: img.url,
+        publicId: img.publicId,
+        altText: img.altText.trim() || form.name.trim() || "Foto produk",
+        sortOrder: idx,
+        isPrimary: img.isPrimary,
+      })),
     };
 
-    try {
-      const result = form.id
-        ? await updateProductAction({ id: form.id, ...payload })
-        : await createProductAction(payload);
+    const res = editingProduct
+      ? await updateProductAction({ ...payload, id: editingProduct.id })
+      : await createProductAction(payload);
 
-      if (!result.ok) {
-        setFormError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        return;
+    setIsSaving(false);
+
+    if (!res.ok) {
+      setFormError(res.error);
+      if (res.fieldErrors) {
+        setFieldErrors(res.fieldErrors);
+        const firstField = Object.keys(res.fieldErrors)[0];
+        if (firstField) {
+          setActiveTab(getFieldTab(firstField));
+        }
       }
-
-      setDialogOpen(false);
-      setFeedback({
-        type: "success",
-        message: form.id
-          ? "Perubahan produk berhasil disimpan dan langsung diperbarui di etalase."
-          : "Produk berhasil disimpan dan langsung tampil di etalase.",
-      });
-      startRefresh(() => {
-        router.refresh();
-      });
-    } catch {
-      setFormError("Terjadi kesalahan saat menyimpan produk. Coba lagi.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleQuickToggle = async (
-    product: AdminProductItem,
-    field: "isActive" | "isFeatured",
-  ) => {
-    const key = `${product.id}:${field}`;
-    if (pendingToggleKey) {
       return;
     }
 
-    setPendingToggleKey(key);
-    setFeedback(null);
+    setDrawerOpen(false);
+    setBanner({
+      type: "success",
+      message: editingProduct
+        ? `Produk "${form.name}" berhasil diperbarui.`
+        : `Produk baru "${form.name}" berhasil ditambahkan.`,
+    });
+    router.refresh();
+  }
 
-    try {
-      const nextValue =
-        field === "isActive" ? !product.isActive : !product.isFeatured;
-      const result = await toggleProductStatusAction({
-        id: product.id,
-        field,
-        value: nextValue,
-      });
+  // Error dots per tab
+  const tabHasError = useMemo(() => {
+    const keys = Object.keys(fieldErrors);
+    return {
+      basic: keys.some((k) => getFieldTab(k) === "basic"),
+      pricing: keys.some((k) => getFieldTab(k) === "pricing"),
+      marketplace: keys.some((k) => getFieldTab(k) === "marketplace"),
+      media: keys.some((k) => getFieldTab(k) === "media"),
+    };
+  }, [fieldErrors]);
 
-      if (!result.ok) {
-        setFeedback({ type: "error", message: result.error });
-        return;
-      }
+  // Completeness checklist for live preview
+  const completenessItems = useMemo(() => {
+    const primaryPhotoOk = form.images.length > 0;
+    const allSizesOk = form.sizes.every((s) => Number(s.price) > 0 && s.isAvailable);
+    const descOk = form.description.trim().length >= 10 && form.notes.trim().length >= 2;
+    const shopeeOk = form.shopeeUrl.trim().startsWith("https://");
+    const tokopediaOk = form.tokopediaUrl.trim().startsWith("https://");
+    const checks = [
+      { label: "Foto utama tersedia", ok: primaryPhotoOk },
+      { label: "3 harga ukuran lengkap", ok: allSizesOk },
+      { label: "Deskripsi & tasting notes", ok: descOk },
+      { label: "Tautan Shopee valid", ok: shopeeOk },
+      { label: "Tautan Tokopedia (opsional)", ok: tokopediaOk },
+    ];
+    const score = Math.round((checks.filter((c) => c.ok).length / checks.length) * 100);
+    return { checks, score };
+  }, [form]);
 
-      const statusLabel =
-        field === "isActive"
-          ? nextValue
-            ? `Produk "${product.name}" diaktifkan dan tampil di katalog.`
-            : `Produk "${product.name}" dinonaktifkan dari etalase publik.`
-          : nextValue
-            ? `Produk "${product.name}" ditandai sebagai Unggulan.`
-            : `Produk "${product.name}" dilepas dari daftar Unggulan.`;
+  const previewPrimaryImage =
+    form.images.find((i) => i.isPrimary) ?? form.images[0] ?? null;
+  const previewMinPrice = useMemo(() => {
+    const prices = form.sizes
+      .filter((s) => s.isAvailable && Number(s.price) > 0)
+      .map((s) => Number(s.price));
+    return prices.length > 0 ? Math.min(...prices) : 0;
+  }, [form.sizes]);
 
-      setFeedback({ type: "success", message: statusLabel });
-      startRefresh(() => {
-        router.refresh();
-      });
-    } catch {
-      setFeedback({
-        type: "error",
-        message: "Gagal mengubah status produk. Silakan coba lagi.",
-      });
-    } finally {
-      setPendingToggleKey(null);
-    }
-  };
+  const bulkLevel1Meta =
+    bulkLevel1Action === "activate"
+      ? { title: `Aktifkan ${selectedIds.length} produk?`, label: "Aktifkan", desc: "Produk terpilih akan tampil di etalase publik." }
+      : bulkLevel1Action === "deactivate"
+        ? { title: `Nonaktifkan ${selectedIds.length} produk?`, label: "Nonaktifkan", desc: "Produk terpilih akan disembunyikan dari etalase publik." }
+        : { title: `Jadikan ${selectedIds.length} produk Unggulan?`, label: "Jadikan Unggulan", desc: "Produk terpilih akan ditandai sebagai unggulan di katalog." };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget || isDeleting) {
-      return;
-    }
+  const LivePreviewContent = (
+    <div className="space-y-5">
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-mono font-semibold uppercase tracking-wider text-admin-cream">
+            Skor Kelengkapan
+          </span>
+          <span className="font-display text-lg font-semibold tabular-nums text-admin-fg">
+            {completenessItems.score}%
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-admin-subtle">
+          <div
+            className="h-full rounded-full bg-admin-copper transition-all duration-200"
+            style={{ width: `${completenessItems.score}%` }}
+          />
+        </div>
+        <ul className="space-y-1.5 pt-1 text-xs">
+          {completenessItems.checks.map((item) => (
+            <li
+              key={item.label}
+              className={cn(
+                "flex items-center gap-2",
+                item.ok ? "text-admin-success" : "text-admin-fg-muted",
+              )}
+            >
+              {item.ok ? (
+                <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <span className="size-3.5 shrink-0 rounded-full border border-admin-border-strong" />
+              )}
+              <span>{item.label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-    setIsDeleting(true);
-    setFeedback(null);
-
-    try {
-      const result = await deleteProductAction({ id: deleteTarget.id });
-      if (!result.ok) {
-        setFeedback({ type: "error", message: result.error });
-        setDeleteTarget(null);
-        return;
-      }
-
-      const removedName = deleteTarget.name;
-      setDeleteTarget(null);
-      setFeedback({
-        type: "success",
-        message: `Produk "${removedName}" berhasil dihapus.`,
-      });
-      startRefresh(() => {
-        router.refresh();
-      });
-    } catch {
-      setFeedback({
-        type: "error",
-        message: "Gagal menghapus produk. Silakan coba lagi.",
-      });
-      setDeleteTarget(null);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const firstError = (field: string): string | undefined =>
-    fieldErrors[field]?.[0];
+      <div className="border-t border-admin-border pt-5">
+        <p className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-admin-fg-muted">
+          Pratinjau Kartu Etalase
+        </p>
+        <div className="mx-auto max-w-[280px] overflow-hidden rounded-2xl border border-[#E4D9CB] bg-[#FAF7F2] text-[#1C1613] shadow-lg">
+          {/* Museum-Mat #FFFFFF Frame — zero overlays */}
+          <div className="aspect-square w-full bg-[#FFFFFF] p-4">
+            {previewPrimaryImage ? (
+              <Image
+                src={previewPrimaryImage.url}
+                alt={previewPrimaryImage.altText || form.name || "Pratinjau produk"}
+                width={320}
+                height={320}
+                className="size-full object-contain object-center"
+              />
+            ) : (
+              <div className="flex size-full flex-col items-center justify-center rounded-xl border border-dashed border-[#E4D9CB] text-[#63564B]">
+                <Coffee className="size-8 opacity-50" aria-hidden="true" />
+                <span className="mt-2 text-xs">Belum ada foto</span>
+              </div>
+            )}
+          </div>
+          <div className="space-y-2 border-t border-[#E4D9CB] p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B86B2B]">
+              {form.category} · {form.origin || "Malang"}
+            </p>
+            <h3 className="line-clamp-2 font-display text-[1rem] font-semibold leading-snug text-[#1C1613]">
+              {form.name || "Nama Produk Kopi"}
+            </h3>
+            <p className="line-clamp-1 text-xs text-[#63564B]">
+              {form.notes || "Catatan rasa produk"}
+            </p>
+            <div className="flex items-center justify-between pt-2">
+              <div>
+                <p className="text-[10px] uppercase tracking-wide text-[#63564B]">
+                  Mulai dari
+                </p>
+                <p className="text-sm font-bold tabular-nums text-[#1C1613]">
+                  {previewMinPrice > 0 ? formatRupiah(previewMinPrice) : "Rp 0"}
+                </p>
+              </div>
+              <span className="inline-flex size-8 items-center justify-center rounded-full bg-[#5C3A21] text-xs text-[#FAF7F2]">
+                ↗
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 pb-24">
+      {/* Header */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-copy-primary">
-              Kelola Produk
-            </h1>
-            <span className="inline-flex items-center rounded-lg bg-surface-muted px-2.5 py-1 text-xs font-semibold text-copy-muted tabular-nums">
-              {initialProducts.length} produk · {activeCount} aktif
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-copy-muted">
-            Kelola katalog kopi, harga kemasan 100gr–1000gr, pilihan gilingan,
-            tautan marketplace, dan foto produk.
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-admin-fg sm:text-[1.75rem]">
+            Kelola Produk
+          </h1>
+          <p className="mt-1 text-sm text-admin-fg-muted tabular-nums">
+            {counts.active} aktif · {counts.inactive} nonaktif · Total{" "}
+            {counts.total} produk katalog.
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateDialog}
-          className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
-        >
-          <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Tambah Produk</span>
-        </Button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-xl border-admin-border-strong bg-admin-surface px-4 text-sm font-semibold text-admin-fg hover:bg-admin-subtle hover:text-admin-fg"
+              >
+                <Download className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Ekspor</span>
+                <ChevronDown className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="admin-console-dark rounded-xl border border-admin-border-strong bg-admin-surface text-admin-fg"
+            >
+              <DropdownMenuItem
+                onSelect={() => setPendingExportFormat("csv")}
+                className="min-h-11 cursor-pointer rounded-lg text-sm focus:bg-admin-subtle focus:text-admin-fg"
+              >
+                Ekspor CSV (mengikuti filter)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setPendingExportFormat("json")}
+                className="min-h-11 cursor-pointer rounded-lg text-sm focus:bg-admin-subtle focus:text-admin-fg"
+              >
+                Ekspor JSON (mengikuti filter)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-      {/* Feedback Banner */}
-      {feedback ? (
+          <Button
+            type="button"
+            onClick={openCreateDrawer}
+            className="min-h-11 rounded-xl bg-admin-copper px-4 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
+          >
+            <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Tambah Produk</span>
+          </Button>
+        </div>
+      </section>
+
+      {/* Status Banner */}
+      {banner ? (
         <div
-          role={feedback.type === "error" ? "alert" : "status"}
+          role={banner.type === "error" ? "alert" : "status"}
+          aria-live={banner.type === "error" ? "assertive" : "polite"}
           className={cn(
-            "flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm",
-            feedback.type === "success"
-              ? "border-success/25 bg-success/10 text-success"
-              : "border-danger/25 bg-danger/10 text-danger",
+            "flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+            banner.type === "success"
+              ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+              : "border-admin-danger/45 bg-admin-danger-tint text-admin-danger",
           )}
         >
-          {feedback.type === "success" ? (
-            <CheckCircle2
-              className="mt-0.5 size-4 shrink-0"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          ) : (
-            <AlertCircle
-              className="mt-0.5 size-4 shrink-0"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          )}
-          <span>{feedback.message}</span>
+          <div className="flex items-start gap-2.5">
+            {banner.type === "success" ? (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{banner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Tutup pemberitahuan"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-black/20"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 
-      {/* Product Table or Empty State */}
-      {initialProducts.length === 0 ? (
-        <div className="rounded-2xl border border-surface-border bg-surface px-6 py-16 text-center">
-          <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
-            <Coffee className="size-6" strokeWidth={1.75} aria-hidden="true" />
-          </div>
-          <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
-            Belum ada produk. Tambahkan produk kopi pertama Anda.
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
-            Produk yang Anda simpan akan langsung terhubung ke katalog publik
-            Kopi Rakyat.
-          </p>
-          <div className="mt-6">
-            <Button
-              type="button"
-              onClick={openCreateDialog}
-              className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
-            >
-              <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Tambah Produk</span>
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* Quick Search & Filter Toolbar */}
-          <div className="space-y-3 rounded-2xl border border-surface-border bg-surface p-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <div className="relative md:col-span-5">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-copy-muted"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama, slug, origin, roast, catatan rasa..."
-                  aria-label="Cari produk"
-                  className="h-10 rounded-xl border-surface-border bg-base/50 pl-9 pr-9 text-sm"
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Hapus pencarian produk"
-                    className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted hover:bg-surface-muted hover:text-copy-primary"
-                  >
-                    <X
-                      className="size-3.5"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="md:col-span-3">
-                <Select
-                  value={categoryFilter}
-                  onValueChange={setCategoryFilter}
-                >
-                  <SelectTrigger
-                    aria-label="Filter kategori produk"
-                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
-                  >
-                    <SelectValue placeholder="Semua Kategori" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Kategori</SelectItem>
-                    {COFFEE_CATEGORIES.map((category) => (
-                      <SelectItem key={category} value={category}>
-                        {category}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="md:col-span-2">
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger
-                    aria-label="Filter status produk"
-                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
-                  >
-                    <SelectValue placeholder="Semua Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Status</SelectItem>
-                    <SelectItem value="ACTIVE">Aktif</SelectItem>
-                    <SelectItem value="INACTIVE">Nonaktif</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="md:col-span-2">
-                <Select
-                  value={featuredFilter}
-                  onValueChange={setFeaturedFilter}
-                >
-                  <SelectTrigger
-                    aria-label="Filter produk unggulan"
-                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
-                  >
-                    <SelectValue placeholder="Semua Unggulan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Unggulan</SelectItem>
-                    <SelectItem value="FEATURED">Unggulan</SelectItem>
-                    <SelectItem value="STANDARD">Biasa</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <p className="text-xs font-medium text-copy-muted tabular-nums">
-                Menampilkan{" "}
-                <span className="font-semibold text-copy-primary">
-                  {filteredProducts.length}
-                </span>{" "}
-                dari{" "}
-                <span className="font-semibold text-copy-primary">
-                  {initialProducts.length}
-                </span>{" "}
-                produk
-              </p>
-
-              {hasActiveFilters ? (
-                <Button
+      {/* Search, Filter & Sort Toolbar */}
+      {products.length > 0 ? (
+        <section
+          aria-label="Pencarian dan filter produk"
+          className="space-y-3 rounded-2xl border border-admin-border bg-admin-surface p-4"
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="relative md:col-span-5">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-admin-fg-muted"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama, slug, asal, sangrai, atau notes..."
+                className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas pl-10 pr-12 text-sm text-admin-fg placeholder:text-admin-placeholder"
+              />
+              {searchQuery ? (
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleResetFilters}
-                  className="h-8 rounded-xl border-surface-border bg-surface px-3 text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Hapus pencarian produk"
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-admin-fg-muted hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
                 >
-                  <RotateCcw
-                    className="size-3.5"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Reset Filter</span>
-                </Button>
+                  <X className="size-4" aria-hidden="true" />
+                </button>
               ) : null}
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:col-span-7">
+              <Select
+                value={categoryFilter}
+                onValueChange={(v) => setCategoryFilter(v as "ALL" | ProductCategory)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Kategori" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="ALL">Semua Kategori</SelectItem>
+                  {COFFEE_CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => setStatusFilter(v as StatusFilter)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="ALL">Semua Status</SelectItem>
+                  <SelectItem value="ACTIVE">Aktif</SelectItem>
+                  <SelectItem value="INACTIVE">Nonaktif</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={featuredFilter}
+                onValueChange={(v) => setFeaturedFilter(v as FeaturedFilter)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Unggulan" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="ALL">Semua Tipe</SelectItem>
+                  <SelectItem value="FEATURED">Unggulan</SelectItem>
+                  <SelectItem value="STANDARD">Biasa</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={sortOption}
+                onValueChange={(v) => setSortOption(v as SortOption)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Urutkan" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="newest">Terbaru</SelectItem>
+                  <SelectItem value="name-asc">Nama A–Z</SelectItem>
+                  <SelectItem value="price-asc">Harga Terendah</SelectItem>
+                  <SelectItem value="price-desc">Harga Tertinggi</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          {filteredProducts.length === 0 ? (
-            <div className="rounded-2xl border border-surface-border bg-surface px-6 py-14 text-center">
-              <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
-                <Search
-                  className="size-5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </div>
-              <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
-                Tidak ada produk yang cocok dengan filter
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
-                Ubah kata kunci pencarian atau atur ulang filter kategori,
-                status, dan unggulan untuk melihat produk lainnya.
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                role="status"
+                aria-live="polite"
+                className="font-medium text-admin-fg-muted tabular-nums"
+              >
+                Menampilkan {filteredProducts.length} dari {products.length} produk
               </p>
-              <div className="mt-5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleResetFilters}
-                  className="h-10 rounded-xl border-surface-border bg-surface px-4 text-sm font-semibold text-copy-primary hover:bg-surface-muted"
-                >
-                  <RotateCcw
-                    className="size-4"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Reset Filter</span>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface">
-              <Table>
-                <TableHeader className="bg-surface-muted/70">
-                  <TableRow className="border-surface-border hover:bg-transparent">
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Produk
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Harga Ukuran
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Status
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Unggulan
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Aksi
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredProducts.map((product) => {
-                const primaryImage = product.images[0] ?? null;
-                const availableSizes = product.sizes.filter(
-                  (size) => size.isAvailable,
-                );
-                const togglingActive =
-                  pendingToggleKey === `${product.id}:isActive`;
-                const togglingFeatured =
-                  pendingToggleKey === `${product.id}:isFeatured`;
 
-                return (
-                  <TableRow
-                    key={product.id}
-                    className="border-surface-border hover:bg-surface-muted/30"
-                  >
-                    <TableCell className="px-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-surface-border bg-surface-muted">
-                          {primaryImage ? (
-                            <Image
-                              src={primaryImage.url}
-                              alt={primaryImage.altText || product.name}
-                              fill
-                              sizes="48px"
-                              unoptimized={
-                                !isNextOptimizedImageUrl(primaryImage.url)
-                              }
-                              className="object-cover"
+              {healthFilter !== "ALL" ? (
+                <button
+                  type="button"
+                  onClick={() => setHealthFilter("ALL")}
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-admin-warning-border bg-admin-warning-tint px-2.5 text-[11px] font-semibold text-admin-warning hover:brightness-110"
+                >
+                  <span>Kesehatan: {HEALTH_LABELS[healthFilter]}</span>
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-admin-copper-hover hover:bg-admin-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+              >
+                Reset Filter
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Empty States */}
+      {products.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-admin-border-strong bg-admin-surface px-6 py-16 text-center">
+          <Coffee className="size-10 text-admin-fg-muted" strokeWidth={1.5} />
+          <h2 className="mt-4 font-display text-lg font-semibold text-admin-fg">
+            Belum ada produk
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-admin-fg-muted">
+            Tambahkan varian kopi pertama Kopi Rakyat untuk ditampilkan di
+            etalase publik.
+          </p>
+          <Button
+            type="button"
+            onClick={openCreateDrawer}
+            className="mt-5 min-h-11 rounded-xl bg-admin-copper px-5 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>Tambah Produk</span>
+          </Button>
+        </div>
+      ) : filteredProducts.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-admin-border-strong bg-admin-surface px-6 py-14 text-center">
+          <Search className="size-8 text-admin-fg-muted" strokeWidth={1.5} />
+          <p className="mt-3 text-sm font-semibold text-admin-fg">
+            Tidak ada produk yang cocok dengan filter aktif
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={resetFilters}
+            className="mt-4 min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas px-4 text-sm text-admin-fg hover:bg-admin-subtle"
+          >
+            Reset Filter
+          </Button>
+        </div>
+      ) : (
+        <>
+          {/* Desktop Table (md+) */}
+          <div className="hidden overflow-hidden rounded-2xl border border-admin-border bg-admin-surface md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-admin-border bg-admin-subtle text-xs text-admin-fg-muted">
+                  <tr>
+                    <th scope="col" className="w-12 px-2 py-2 text-center">
+                      <label className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-admin-canvas/50">
+                        <input
+                          type="checkbox"
+                          checked={allFilteredSelected}
+                          onChange={toggleSelectAllFiltered}
+                          aria-label="Pilih semua produk yang tampil"
+                          className="size-4 accent-[#DF944D]"
+                        />
+                      </label>
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Produk
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Harga Ukuran
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Status &amp; Unggulan
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Aksi
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-admin-border">
+                  {filteredProducts.map((product) => {
+                    const primaryImg =
+                      product.images.find((i) => i.isPrimary) ??
+                      product.images[0] ??
+                      null;
+                    const checked = selectedSet.has(product.id);
+                    const incomplete = hasIncompleteSizes(product);
+                    const rowBusy = busyRowId === product.id;
+
+                    return (
+                      <tr
+                        key={product.id}
+                        className={cn(
+                          "transition-colors hover:bg-admin-subtle/40",
+                          checked && "bg-admin-subtle/60",
+                        )}
+                      >
+                        <td className="px-2 py-2 text-center">
+                          <label className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-admin-canvas/50">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSelectRow(product.id)}
+                              aria-label={`Pilih produk ${product.name}`}
+                              className="size-4 accent-[#DF944D]"
                             />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-copy-muted/70">
-                              <Coffee
-                                className="size-5"
-                                strokeWidth={1.75}
+                          </label>
+                        </td>
+
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-3">
+                            {/* Museum-Mat #FFFFFF thumbnail */}
+                            <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-admin-border bg-[#FFFFFF] p-1.5">
+                              {primaryImg ? (
+                                <Image
+                                  src={primaryImg.url}
+                                  alt={primaryImg.altText || product.name}
+                                  width={48}
+                                  height={48}
+                                  className="size-full object-contain"
+                                />
+                              ) : (
+                                <Coffee
+                                  className="size-5 text-[#63564B]"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-admin-fg">
+                                {product.name}
+                              </p>
+                              <p className="truncate font-mono text-[11px] text-admin-fg-muted">
+                                {product.slug}
+                              </p>
+                              <p className="text-[11px] text-admin-cream">
+                                {product.category} · {product.roastLevel}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-3">
+                          <div className="space-y-0.5 font-mono text-xs tabular-nums">
+                            {COFFEE_SIZE_ORDER.map((size) => {
+                              const found = product.sizes.find((s) => s.size === size);
+                              return (
+                                <div key={size} className="flex items-center gap-2">
+                                  <span className="w-12 text-admin-fg-muted">
+                                    {COFFEE_SIZE_LABELS[size]}
+                                  </span>
+                                  <span
+                                    className={
+                                      found && found.isAvailable
+                                        ? "text-admin-fg"
+                                        : "text-admin-warning line-through"
+                                    }
+                                  >
+                                    {found ? formatRupiah(found.price) : "—"}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                            {incomplete ? (
+                              <span className="inline-block text-[10px] font-sans text-admin-warning">
+                                Ukuran belum lengkap
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => void handleQuickToggle(product, "isActive")}
+                              className={cn(
+                                "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper",
+                                product.isActive
+                                  ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+                                  : "border-admin-border-strong bg-admin-canvas text-admin-fg-muted",
+                              )}
+                            >
+                              {product.isActive ? "Aktif" : "Nonaktif"}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => void handleQuickToggle(product, "isFeatured")}
+                              aria-label={
+                                product.isFeatured
+                                  ? `Hapus ${product.name} dari unggulan`
+                                  : `Jadikan ${product.name} unggulan`
+                              }
+                              aria-pressed={product.isFeatured}
+                              className={cn(
+                                "inline-flex size-11 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper",
+                                product.isFeatured
+                                  ? "border-admin-warning-border bg-admin-warning-tint text-admin-warning"
+                                  : "border-admin-border bg-admin-canvas text-admin-fg-muted hover:text-admin-fg",
+                              )}
+                            >
+                              <Star
+                                className={cn(
+                                  "size-4",
+                                  product.isFeatured && "fill-current",
+                                )}
                                 aria-hidden="true"
                               />
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="max-w-xs truncate font-semibold text-copy-primary">
-                            {product.name}
-                          </p>
-                          <p className="max-w-xs truncate text-xs text-copy-muted">
-                            {product.category} · {product.roastLevel}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
+                            </button>
+                          </div>
+                        </td>
 
-                    <TableCell className="px-4 py-3.5 whitespace-normal">
-                      {availableSizes.length > 0 ? (
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-copy-primary tabular-nums">
-                          {availableSizes.map((size) => (
-                            <span
-                              key={size.id}
-                              className="inline-flex items-center gap-1 rounded-md bg-surface-muted/70 px-2 py-0.5"
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditDrawer(product)}
+                              aria-label={`Edit ${product.name}`}
+                              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-fg-muted hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
                             >
-                              <span className="font-medium text-copy-muted">
-                                {size.label}:
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={rowBusy}
+                              onClick={() => void handleDuplicate(product)}
+                              aria-label={`Duplikasi ${product.name}`}
+                              title="Duplikasi sebagai draft"
+                              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-fg-muted hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+                            >
+                              <Copy className="size-4" aria-hidden="true" />
+                            </button>
+                            {product.isActive ? (
+                              <a
+                                href={`${STOREFRONT_BASE}/produk/${encodeURIComponent(product.slug)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Buka ${product.name} di etalase`}
+                                title="Buka di Etalase"
+                                className="inline-flex size-11 items-center justify-center rounded-xl text-admin-fg-muted hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+                              >
+                                <ExternalLink className="size-4" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <span
+                                title="Aktifkan produk untuk membuka di etalase"
+                                className="inline-flex size-11 cursor-not-allowed items-center justify-center rounded-xl text-admin-fg-muted/40"
+                              >
+                                <ExternalLink className="size-4" aria-hidden="true" />
                               </span>
-                              <span className="font-semibold">
-                                {formatRupiah(size.price)}
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-copy-muted">
-                          Belum ada ukuran aktif
-                        </span>
-                      )}
-                    </TableCell>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(product)}
+                              aria-label={`Hapus ${product.name}`}
+                              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-danger hover:bg-admin-danger-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-                    <TableCell className="px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant="secondary"
+          {/* Mobile Card List (< 768px) */}
+          <div className="space-y-3 md:hidden">
+            {filteredProducts.map((product) => {
+              const primaryImg =
+                product.images.find((i) => i.isPrimary) ??
+                product.images[0] ??
+                null;
+              const checked = selectedSet.has(product.id);
+              const rowBusy = busyRowId === product.id;
+
+              return (
+                <article
+                  key={product.id}
+                  className={cn(
+                    "space-y-3 rounded-2xl border bg-admin-surface p-4",
+                    checked
+                      ? "border-admin-copper"
+                      : "border-admin-border",
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectRow(product.id)}
+                        aria-label={`Pilih produk ${product.name}`}
+                        className="size-4 accent-[#DF944D]"
+                      />
+                    </label>
+                    <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-admin-border bg-[#FFFFFF] p-1.5">
+                      {primaryImg ? (
+                        <Image
+                          src={primaryImg.url}
+                          alt={primaryImg.altText || product.name}
+                          width={56}
+                          height={56}
+                          className="size-full object-contain"
+                        />
+                      ) : (
+                        <Coffee className="size-5 text-[#63564B]" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-admin-fg">{product.name}</p>
+                      <p className="truncate font-mono text-[11px] text-admin-fg-muted">
+                        {product.slug}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-md bg-admin-subtle px-2 py-0.5 text-[11px] text-admin-cream">
+                          {product.category}
+                        </span>
+                        <span
                           className={cn(
-                            "rounded-lg px-2.5 py-0.5 text-xs font-semibold",
+                            "rounded-md px-2 py-0.5 text-[11px] font-semibold",
                             product.isActive
-                              ? "bg-success/15 text-success"
-                              : "bg-surface-muted text-copy-muted",
+                              ? "bg-admin-success-tint text-admin-success"
+                              : "bg-admin-canvas text-admin-fg-muted",
                           )}
                         >
                           {product.isActive ? "Aktif" : "Nonaktif"}
-                        </Badge>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          disabled={Boolean(pendingToggleKey) || isRefreshing}
-                          onClick={() => handleQuickToggle(product, "isActive")}
-                          className="rounded-lg border-surface-border bg-surface text-xs text-copy-primary hover:bg-surface-muted"
-                        >
-                          {togglingActive ? (
-                            <Loader2
-                              className="size-3 animate-spin"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          ) : product.isActive ? (
-                            "Nonaktifkan"
-                          ) : (
-                            "Aktifkan"
-                          )}
-                        </Button>
+                        </span>
                       </div>
-                    </TableCell>
+                    </div>
+                  </div>
 
-                    <TableCell className="px-4 py-3.5">
-                      <button
-                        type="button"
-                        disabled={Boolean(pendingToggleKey) || isRefreshing}
-                        onClick={() => handleQuickToggle(product, "isFeatured")}
-                        aria-pressed={product.isFeatured}
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-60",
-                          product.isFeatured
-                            ? "border-accent/30 bg-accent-dim text-brand"
-                            : "border-surface-border bg-surface text-copy-muted hover:bg-surface-muted",
-                        )}
+                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-admin-canvas p-2.5 text-center font-mono text-[11px] tabular-nums">
+                    {COFFEE_SIZE_ORDER.map((size) => {
+                      const found = product.sizes.find((s) => s.size === size);
+                      return (
+                        <div key={size}>
+                          <p className="text-admin-fg-muted">
+                            {COFFEE_SIZE_LABELS[size]}
+                          </p>
+                          <p className="mt-0.5 font-semibold text-admin-fg">
+                            {found ? formatRupiah(found.price) : "—"}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditDrawer(product)}
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl bg-admin-subtle px-2 text-xs font-semibold text-admin-fg"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={rowBusy}
+                      onClick={() => void handleDuplicate(product)}
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-canvas px-2 text-xs font-medium text-admin-fg"
+                    >
+                      Salin
+                    </button>
+                    {product.isActive ? (
+                      <a
+                        href={`${STOREFRONT_BASE}/produk/${encodeURIComponent(product.slug)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-canvas px-2 text-xs font-medium text-admin-fg"
                       >
-                        {togglingFeatured ? (
-                          <Loader2
-                            className="size-3.5 animate-spin"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Star
-                            className={cn(
-                              "size-3.5",
-                              product.isFeatured
-                                ? "fill-accent text-accent"
-                                : "text-copy-muted",
-                            )}
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span>{product.isFeatured ? "Unggulan" : "Biasa"}</span>
-                      </button>
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEditDialog(product)}
-                          className="rounded-lg border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
-                        >
-                          <Pencil
-                            className="size-3.5"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Edit</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setDeleteTarget(product)}
-                          className="rounded-lg"
-                        >
-                          <Trash2
-                            className="size-3.5"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Hapus</span>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-          )}
-        </div>
+                        Etalase
+                      </a>
+                    ) : (
+                      <span className="inline-flex min-h-11 items-center justify-center rounded-xl border border-admin-border bg-admin-canvas/50 px-2 text-xs text-admin-fg-muted/50">
+                        Draft
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(product)}
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-admin-danger/45 bg-admin-danger-tint px-2 text-xs font-semibold text-admin-danger"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      {/* Create / Edit Structured 5-Section Product Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border border-surface-border bg-base p-0 sm:max-w-3xl">
-          <form onSubmit={handleSubmit} noValidate>
-            <DialogHeader className="border-b border-surface-border bg-surface px-6 py-5">
-              <DialogTitle className="text-lg font-bold text-copy-primary">
-                {form.id ? "Edit Produk Kopi" : "Tambah Produk Kopi Baru"}
-              </DialogTitle>
-              <DialogDescription className="text-sm text-copy-muted">
-                Lengkapi informasi produk, harga kemasan 100gr–1000gr, pilihan
-                gilingan, tautan marketplace, dan foto produk.
-              </DialogDescription>
-            </DialogHeader>
+      {/* Floating Bulk Action Bar — SOLID, ZERO backdrop-filter */}
+      {selectedIds.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Aksi massal produk terpilih"
+          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-admin-border-strong bg-admin-subtle px-4 py-3 shadow-2xl"
+        >
+          <p role="status" aria-live="polite" className="text-sm font-semibold text-admin-fg tabular-nums">
+            {selectedIds.length} produk dipilih
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkLevel1Action("activate")}
+              className="min-h-11 rounded-xl border border-admin-border-subtle bg-admin-canvas px-3 text-xs font-semibold text-admin-fg hover:bg-admin-surface"
+            >
+              Aktifkan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkLevel1Action("deactivate")}
+              className="min-h-11 rounded-xl border border-admin-border-subtle bg-admin-canvas px-3 text-xs font-semibold text-admin-fg hover:bg-admin-surface"
+            >
+              Nonaktifkan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkLevel1Action("feature")}
+              className="min-h-11 rounded-xl border border-admin-border-subtle bg-admin-canvas px-3 text-xs font-semibold text-admin-warning hover:bg-admin-surface"
+            >
+              Unggulan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkDeleteOpen(true)}
+              className="min-h-11 rounded-xl bg-admin-danger-solid px-3 text-xs font-semibold text-admin-fg hover:bg-admin-danger-solid-hover"
+            >
+              Hapus Terpilih
+            </Button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              aria-label="Batalkan pilihan produk"
+              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-fg-muted hover:bg-admin-canvas hover:text-admin-fg"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
-            <div className="space-y-5 p-6">
-              {formError ? (
+      {/* Wide Tabbed Slide-Over Drawer + Live Preview */}
+      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <SheetContent
+          side="right"
+          className="admin-console-dark flex w-full flex-col gap-0 border-l border-admin-border-strong bg-admin-surface p-0 text-admin-fg sm:max-w-5xl"
+        >
+          <SheetHeader className="shrink-0 border-b border-admin-border bg-admin-surface px-5 py-4 pr-14 text-left">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <SheetTitle className="font-display text-xl font-semibold text-admin-fg">
+                {editingProduct ? "Edit Produk" : "Tambah Produk Baru"}
+              </SheetTitle>
+              <span
+                className={cn(
+                  "rounded-lg px-2 py-0.5 text-[11px] font-semibold",
+                  form.isActive
+                    ? "bg-admin-success-tint text-admin-success"
+                    : "bg-admin-subtle text-admin-fg-muted",
+                )}
+              >
+                {form.isActive ? "Aktif" : "Draft Nonaktif"}
+              </span>
+            </div>
+            <SheetDescription className="text-xs text-admin-fg-muted">
+              Perubahan langsung tersinkronisasi ke etalase publik Kopi Rakyat.
+            </SheetDescription>
+          </SheetHeader>
+
+          <form
+            onSubmit={handleSubmitProduct}
+            className="flex min-h-0 flex-1 flex-col"
+            noValidate
+          >
+            <div className="grid min-h-0 flex-1 lg:grid-cols-12">
+              {/* Left: 4-Tab Form */}
+              <div className="flex min-h-0 flex-col lg:col-span-7">
                 <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger/10 px-4 py-3 text-sm text-danger"
+                  role="tablist"
+                  aria-label="Bagian formulir produk"
+                  className="no-scrollbar flex shrink-0 gap-1 overflow-x-auto border-b border-admin-border bg-admin-canvas px-4 py-2"
                 >
-                  <AlertCircle
-                    className="mt-0.5 size-4 shrink-0"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>{formError}</span>
-                </div>
-              ) : null}
-
-              {/* Section 1: Info Dasar & Profil Rasa */}
-              <section className="space-y-4 rounded-2xl border border-surface-border bg-surface p-5">
-                <div>
-                  <h3 className="text-sm font-bold text-copy-primary">
-                    1. Info Dasar &amp; Profil Rasa
-                  </h3>
-                  <p className="text-xs text-copy-muted">
-                    Identitas produk, asal biji, profil sangrai, dan catatan
-                    rasa yang tampil di etalase publik.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-name`}>Nama Produk</Label>
-                    <Input
-                      id={`${formIdPrefix}-name`}
-                      value={form.name}
-                      onChange={(e) => handleNameChange(e.target.value)}
-                      placeholder="Contoh: Robusta Premium Dampit"
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("name"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("name") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("name")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-slug`}>Slug URL</Label>
-                    <Input
-                      id={`${formIdPrefix}-slug`}
-                      value={form.slug}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          slug: e.target.value,
-                          slugManuallyEdited: true,
-                        }))
-                      }
-                      placeholder="robusta-premium-dampit"
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("slug"))}
-                      className="h-10 border-surface-border bg-surface font-mono text-xs"
-                    />
-                    <p className="text-[11px] text-copy-muted">
-                      Tautan: /id/produk/
-                      {slugifyProductName(form.slug || form.name) ||
-                        "slug-produk"}
-                    </p>
-                    {firstError("slug") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("slug")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-category`}>Kategori</Label>
-                    <Select
-                      value={form.category}
-                      onValueChange={(value) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          category: value as ProductCategory,
-                        }))
-                      }
-                      disabled={isSaving}
-                    >
-                      <SelectTrigger
-                        id={`${formIdPrefix}-category`}
-                        className="h-10 w-full border-surface-border bg-surface"
-                      >
-                        <SelectValue placeholder="Pilih kategori kopi" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COFFEE_CATEGORIES.map((category) => (
-                          <SelectItem key={category} value={category}>
-                            {category}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {firstError("category") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("category")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-roast`}>
-                      Level Sangrai (Roast Level)
-                    </Label>
-                    <Input
-                      id={`${formIdPrefix}-roast`}
-                      value={form.roastLevel}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          roastLevel: e.target.value,
-                        }))
-                      }
-                      placeholder="Contoh: Medium Dark Roast"
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("roastLevel"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("roastLevel") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("roastLevel")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-origin`}>Asal Biji</Label>
-                    <Input
-                      id={`${formIdPrefix}-origin`}
-                      value={form.origin}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, origin: e.target.value }))
-                      }
-                      placeholder="Contoh: Dampit, Kabupaten Malang"
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("origin"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("origin") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("origin")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-notes`}>
-                      Catatan Rasa (Tasting Notes)
-                    </Label>
-                    <Input
-                      id={`${formIdPrefix}-notes`}
-                      value={form.notes}
-                      onChange={(e) =>
-                        setForm((prev) => ({ ...prev, notes: e.target.value }))
-                      }
-                      placeholder="Contoh: Dark Chocolate, Roasted Nut, Caramel"
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("notes"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("notes") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("notes")}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor={`${formIdPrefix}-description`}>
-                    Deskripsi Produk
-                  </Label>
-                  <Textarea
-                    id={`${formIdPrefix}-description`}
-                    rows={4}
-                    value={form.description}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        description: e.target.value,
-                      }))
-                    }
-                    placeholder="Jelaskan karakter biji, profil sangrai, dan rekomendasi metode seduh..."
-                    disabled={isSaving}
-                    aria-invalid={Boolean(firstError("description"))}
-                    className="border-surface-border bg-surface"
-                  />
-                  {firstError("description") ? (
-                    <p className="text-xs font-medium text-danger">
-                      {firstError("description")}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-wrap gap-3 pt-1">
-                  <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-surface-border bg-surface-muted/50 px-3.5 py-2 text-sm text-copy-primary">
-                    <input
-                      type="checkbox"
-                      checked={form.isActive}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          isActive: e.target.checked,
-                        }))
-                      }
-                      disabled={isSaving}
-                      className="size-4 accent-brand"
-                    />
-                    <span className="font-medium">
-                      Aktif di etalase publik
-                    </span>
-                  </label>
-
-                  <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-surface-border bg-surface-muted/50 px-3.5 py-2 text-sm text-copy-primary">
-                    <input
-                      type="checkbox"
-                      checked={form.isFeatured}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          isFeatured: e.target.checked,
-                        }))
-                      }
-                      disabled={isSaving}
-                      className="size-4 accent-brand"
-                    />
-                    <span className="font-medium">
-                      Tampilkan di Unggulan (Latest Drop)
-                    </span>
-                  </label>
-                </div>
-              </section>
-
-              {/* Section 2: Harga per Ukuran (IDR) */}
-              <section className="space-y-4 rounded-2xl border border-surface-border bg-surface p-5">
-                <div>
-                  <h3 className="text-sm font-bold text-copy-primary">
-                    2. Harga per Ukuran (IDR)
-                  </h3>
-                  <p className="text-xs text-copy-muted">
-                    Atur harga bulat Rupiah untuk kemasan 100gr, 500gr, dan
-                    1000gr. Anda dapat menonaktifkan ukuran yang belum dijual.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  {form.sizes.map((sizeItem) => {
-                    const label = formatCoffeeSizeLabel(sizeItem.size);
-                    const numericPrice = Number(sizeItem.price || 0);
-
-                    return (
-                      <div
-                        key={sizeItem.size}
-                        className={cn(
-                          "space-y-2.5 rounded-xl border p-3.5 transition-colors",
-                          sizeItem.isAvailable
-                            ? "border-surface-border bg-base/60"
-                            : "border-surface-border/70 bg-surface-muted/40 opacity-80",
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-copy-primary tabular-nums">
-                            {label}
-                          </span>
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-copy-muted">
-                            <input
-                              type="checkbox"
-                              checked={sizeItem.isAvailable}
-                              onChange={() =>
-                                handleSizeAvailabilityToggle(sizeItem.size)
-                              }
-                              disabled={isSaving}
-                              className="size-3.5 accent-brand"
-                            />
-                            <span>Tersedia</span>
-                          </label>
-                        </div>
-
-                        <div className="relative">
-                          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-semibold text-copy-muted">
-                            Rp
-                          </span>
-                          <Input
-                            type="text"
-                            inputMode="numeric"
-                            value={sizeItem.price}
-                            onChange={(e) =>
-                              handleSizePriceChange(
-                                sizeItem.size,
-                                e.target.value,
-                              )
-                            }
-                            aria-label={`Harga kemasan ${label}`}
-                            placeholder="25000"
-                            disabled={isSaving}
-                            className="h-9 border-surface-border bg-surface pl-9 text-sm font-semibold tabular-nums"
-                          />
-                        </div>
-
-                        <p className="text-xs text-copy-muted tabular-nums">
-                          Pratinjau:{" "}
-                          <span className="font-semibold text-copy-primary">
-                            {numericPrice > 0
-                              ? formatRupiah(numericPrice)
-                              : "Rp 0"}
-                          </span>
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {firstError("sizes") ? (
-                  <p className="text-xs font-medium text-danger">
-                    {firstError("sizes")}
-                  </p>
-                ) : null}
-              </section>
-
-              {/* Section 3: Opsi Gilingan */}
-              <section className="space-y-3 rounded-2xl border border-surface-border bg-surface p-5">
-                <div>
-                  <h3 className="text-sm font-bold text-copy-primary">
-                    3. Opsi Gilingan
-                  </h3>
-                  <p className="text-xs text-copy-muted">
-                    Pilih minimal satu tingkat gilingan yang tersedia untuk
-                    produk ini (tidak mengubah harga).
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {GRIND_OPTIONS.map((option) => {
-                    const selected = form.grindOptions.includes(option);
-
+                  {DRAWER_TABS.map((tab) => {
+                    const isActive = activeTab === tab.key;
+                    const hasErr = tabHasError[tab.key];
                     return (
                       <button
-                        key={option}
+                        key={tab.key}
                         type="button"
-                        aria-pressed={selected}
-                        disabled={isSaving}
-                        onClick={() => handleGrindToggle(option)}
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveTab(tab.key)}
                         className={cn(
-                          "rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                          selected
-                            ? "border-brand bg-brand font-semibold text-brand-foreground"
-                            : "border-surface-border bg-surface text-copy-primary hover:bg-surface-muted",
+                          "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper",
+                          isActive
+                            ? "border border-admin-border-strong bg-admin-subtle text-admin-fg"
+                            : "text-admin-fg-muted hover:text-admin-fg",
                         )}
                       >
-                        {option}
+                        <span>{tab.label}</span>
+                        {hasErr ? (
+                          <span
+                            aria-label="Ada error validasi"
+                            className="size-2 rounded-full bg-admin-danger"
+                          />
+                        ) : null}
                       </button>
                     );
                   })}
                 </div>
 
-                {firstError("grindOptions") ? (
-                  <p className="text-xs font-medium text-danger">
-                    {firstError("grindOptions")}
-                  </p>
-                ) : null}
-              </section>
-
-              {/* Section 4: Tautan Marketplace */}
-              <section className="space-y-4 rounded-2xl border border-surface-border bg-surface p-5">
-                <div>
-                  <h3 className="text-sm font-bold text-copy-primary">
-                    4. Tautan Marketplace
-                  </h3>
-                  <p className="text-xs text-copy-muted">
-                    Tautan pembelian eksternal yang dibuka di tab baru dari
-                    halaman detail produk.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-shopee`}>
-                      URL Shopee (Wajib)
-                    </Label>
-                    <Input
-                      id={`${formIdPrefix}-shopee`}
-                      type="url"
-                      value={form.shopeeUrl}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          shopeeUrl: e.target.value,
-                        }))
-                      }
-                      placeholder="https://shopee.co.id/..."
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("shopeeUrl"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("shopeeUrl") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("shopeeUrl")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-tokopedia`}>
-                      URL Tokopedia (Opsional)
-                    </Label>
-                    <Input
-                      id={`${formIdPrefix}-tokopedia`}
-                      type="url"
-                      value={form.tokopediaUrl}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          tokopediaUrl: e.target.value,
-                        }))
-                      }
-                      placeholder="https://www.tokopedia.com/..."
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("tokopediaUrl"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("tokopediaUrl") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("tokopediaUrl")}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              </section>
-
-              {/* Section 5: Media Produk (Cloudinary / URL) */}
-              <section className="space-y-4 rounded-2xl border border-surface-border bg-surface p-5">
-                <div>
-                  <h3 className="text-sm font-bold text-copy-primary">
-                    5. Media Produk (Cloudinary / URL HTTPS Tepercaya)
-                  </h3>
-                  <p className="text-xs text-copy-muted">
-                    Unggah file gambar (AVIF, WebP, JPG, PNG maksimal 5 MB) ke
-                    Cloudinary atau tempel tautan HTTPS dari domain gambar
-                    tepercaya (mis. res.cloudinary.com).
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {/* Direct Cloudinary File Upload */}
-                  <div className="flex flex-col justify-between gap-2 rounded-xl border border-dashed border-surface-border bg-base/60 p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-copy-primary">
-                      <Upload
-                        className="size-4 text-brand"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      <span>Unggah File ke Cloudinary</span>
-                    </div>
-                    <p className="text-[11px] text-copy-muted">
-                      Format AVIF, WebP, JPG, atau PNG (maks. 5 MB).
-                    </p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/avif,image/webp,image/jpeg,image/png"
-                      onChange={handleFileUpload}
-                      disabled={isUploadingMedia || isSaving}
-                      className="hidden"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isUploadingMedia || isSaving}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="h-9 w-full rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
+                <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                  {formError ? (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2.5 rounded-xl border border-admin-danger/45 bg-admin-danger-tint px-4 py-3 text-sm text-admin-danger"
                     >
-                      {isUploadingMedia ? (
-                        <>
-                          <Loader2
-                            className="size-4 animate-spin"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Mengunggah...</span>
-                        </>
-                      ) : (
-                        <>
-                          <ImagePlus
-                            className="size-4"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Pilih File Gambar</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
+                      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <span>{formError}</span>
+                    </div>
+                  ) : null}
 
-                  {/* External HTTPS URL Input */}
-                  <div className="flex flex-col justify-between gap-2 rounded-xl border border-surface-border bg-base/60 p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-copy-primary">
-                      <Link2
-                        className="size-4 text-brand"
-                        strokeWidth={1.75}
+                  {activeTab === "basic" ? (
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-name">Nama Produk *</Label>
+                        <Input
+                          id="prod-name"
+                          value={form.name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setForm((prev) => ({
+                              ...prev,
+                              name: val,
+                              slug: slugTouched ? prev.slug : slugifyProductName(val),
+                            }));
+                          }}
+                          placeholder="Robusta Dampit Asli"
+                          className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
+                        />
+                        {fieldErrors.name ? (
+                          <p className="text-xs text-admin-danger">{fieldErrors.name[0]}</p>
+                        ) : null}
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-slug">Slug URL (mono) *</Label>
+                          <Input
+                            id="prod-slug"
+                            value={form.slug}
+                            onChange={(e) => {
+                              setSlugTouched(true);
+                              setForm((prev) => ({
+                                ...prev,
+                                slug: slugifyProductName(e.target.value),
+                              }));
+                            }}
+                            placeholder="robusta-dampit-asli"
+                            className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas font-mono text-xs text-admin-fg"
+                          />
+                          {fieldErrors.slug ? (
+                            <p className="text-xs text-admin-danger">{fieldErrors.slug[0]}</p>
+                          ) : null}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label>Kategori *</Label>
+                          <Select
+                            value={form.category}
+                            onValueChange={(v) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                category: v as ProductCategory,
+                              }))
+                            }
+                          >
+                            <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                              {COFFEE_CATEGORIES.map((c) => (
+                                <SelectItem key={c} value={c}>
+                                  {c}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-origin">Asal Biji *</Label>
+                          <Input
+                            id="prod-origin"
+                            value={form.origin}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, origin: e.target.value }))
+                            }
+                            placeholder="Dampit, Malang"
+                            className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
+                          />
+                          {fieldErrors.origin ? (
+                            <p className="text-xs text-admin-danger">{fieldErrors.origin[0]}</p>
+                          ) : null}
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="prod-roast">Tingkat Sangrai *</Label>
+                          <Input
+                            id="prod-roast"
+                            value={form.roastLevel}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, roastLevel: e.target.value }))
+                            }
+                            placeholder="Medium-Dark"
+                            className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
+                          />
+                          {fieldErrors.roastLevel ? (
+                            <p className="text-xs text-admin-danger">
+                              {fieldErrors.roastLevel[0]}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-notes">Tasting Notes *</Label>
+                        <Input
+                          id="prod-notes"
+                          value={form.notes}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, notes: e.target.value }))
+                          }
+                          placeholder="Dark Chocolate, Caramel, Nutty"
+                          className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
+                        />
+                        {fieldErrors.notes ? (
+                          <p className="text-xs text-admin-danger">{fieldErrors.notes[0]}</p>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-desc">Deskripsi Produk *</Label>
+                        <Textarea
+                          id="prod-desc"
+                          rows={4}
+                          value={form.description}
+                          onChange={(e) =>
+                            setForm((prev) => ({ ...prev, description: e.target.value }))
+                          }
+                          placeholder="Ceritakan karakter seduhan, proses pasca panen, dan asal biji..."
+                          className="rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
+                        />
+                        {fieldErrors.description ? (
+                          <p className="text-xs text-admin-danger">
+                            {fieldErrors.description[0]}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap gap-3 pt-1">
+                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-admin-border-strong bg-admin-canvas px-3.5 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={form.isActive}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, isActive: e.target.checked }))
+                            }
+                            className="size-4 accent-[#DF944D]"
+                          />
+                          <span>Produk Aktif</span>
+                        </label>
+                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-admin-border-strong bg-admin-canvas px-3.5 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={form.isFeatured}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, isFeatured: e.target.checked }))
+                            }
+                            className="size-4 accent-[#DF944D]"
+                          />
+                          <span>Tampilkan di Unggulan</span>
+                        </label>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {activeTab === "pricing" ? (
+                    <div className="space-y-5">
+                      <div className="space-y-3">
+                        <p className="text-sm font-semibold text-admin-fg">
+                          Harga per Ukuran (Rupiah, tanpa input stok)
+                        </p>
+                        {form.sizes.map((sizeRow, idx) => (
+                          <div
+                            key={sizeRow.size}
+                            className="flex flex-col gap-2 rounded-xl border border-admin-border bg-admin-canvas p-3.5 sm:flex-row sm:items-center"
+                          >
+                            <span className="w-16 shrink-0 font-mono text-sm font-semibold text-admin-cream">
+                              {COFFEE_SIZE_LABELS[sizeRow.size]}
+                            </span>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              value={sizeRow.price}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.sizes];
+                                  next[idx] = { ...next[idx], price: val };
+                                  return { ...prev, sizes: next };
+                                });
+                              }}
+                              aria-label={`Harga ${COFFEE_SIZE_LABELS[sizeRow.size]}`}
+                              placeholder="35000"
+                              className="min-h-11 flex-1 rounded-xl border-admin-border-strong bg-admin-surface font-mono tabular-nums text-admin-fg"
+                            />
+                            <label className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-xs text-admin-fg-muted">
+                              <input
+                                type="checkbox"
+                                checked={sizeRow.isAvailable}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setForm((prev) => {
+                                    const next = [...prev.sizes];
+                                    next[idx] = { ...next[idx], isAvailable: checked };
+                                    return { ...prev, sizes: next };
+                                  });
+                                }}
+                                className="size-4 accent-[#DF944D]"
+                              />
+                              <span>Tersedia</span>
+                            </label>
+                          </div>
+                        ))}
+                        {fieldErrors.sizes ? (
+                          <p className="text-xs text-admin-danger">{fieldErrors.sizes[0]}</p>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-2.5 border-t border-admin-border pt-4">
+                        <p className="text-sm font-semibold text-admin-fg">
+                          Opsi Gilingan (pilih minimal 1)
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {GRIND_OPTIONS.map((option) => {
+                            const selected = form.grindOptions.includes(option);
+                            return (
+                              <button
+                                key={option}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => {
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    grindOptions: selected
+                                      ? prev.grindOptions.filter((g) => g !== option)
+                                      : [...prev.grindOptions, option],
+                                  }));
+                                }}
+                                className={cn(
+                                  "inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper",
+                                  selected
+                                    ? "border-admin-copper bg-admin-copper text-admin-copper-fg"
+                                    : "border-admin-border-strong bg-admin-canvas text-admin-fg hover:bg-admin-subtle",
+                                )}
+                              >
+                                {selected ? (
+                                  <Check className="size-3.5" aria-hidden="true" />
+                                ) : null}
+                                <span>{option}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {fieldErrors.grindOptions ? (
+                          <p className="text-xs text-admin-danger">
+                            {fieldErrors.grindOptions[0]}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {activeTab === "marketplace" ? (
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-shopee">Tautan Shopee (Wajib HTTPS) *</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="prod-shopee"
+                            type="url"
+                            value={form.shopeeUrl}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, shopeeUrl: e.target.value }))
+                            }
+                            placeholder="https://shopee.co.id/..."
+                            className="min-h-11 flex-1 rounded-xl border-admin-border-strong bg-admin-canvas font-mono text-xs text-admin-fg"
+                          />
+                          {form.shopeeUrl.startsWith("https://") ? (
+                            <a
+                              href={form.shopeeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="Uji buka tautan Shopee"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-canvas text-admin-fg hover:bg-admin-subtle"
+                            >
+                              <ExternalLink className="size-4" aria-hidden="true" />
+                            </a>
+                          ) : null}
+                        </div>
+                        {fieldErrors.shopeeUrl ? (
+                          <p className="text-xs text-admin-danger">{fieldErrors.shopeeUrl[0]}</p>
+                        ) : null}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="prod-tokopedia">
+                          Tautan Tokopedia (Opsional HTTPS)
+                        </Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="prod-tokopedia"
+                            type="url"
+                            value={form.tokopediaUrl}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                tokopediaUrl: e.target.value,
+                              }))
+                            }
+                            placeholder="https://www.tokopedia.com/..."
+                            className="min-h-11 flex-1 rounded-xl border-admin-border-strong bg-admin-canvas font-mono text-xs text-admin-fg"
+                          />
+                          {form.tokopediaUrl.startsWith("https://") ? (
+                            <a
+                              href={form.tokopediaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="Uji buka tautan Tokopedia"
+                              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-canvas text-admin-fg hover:bg-admin-subtle"
+                            >
+                              <ExternalLink className="size-4" aria-hidden="true" />
+                            </a>
+                          ) : null}
+                        </div>
+                        {fieldErrors.tokopediaUrl ? (
+                          <p className="text-xs text-admin-danger">
+                            {fieldErrors.tokopediaUrl[0]}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {activeTab === "media" ? (
+                    <div className="space-y-4">
+                      <p role="status" aria-live="polite" className="sr-only">
+                        {mediaAnnouncement}
+                      </p>
+
+                      <div className="space-y-2.5 rounded-xl border border-admin-border bg-admin-canvas p-3.5">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/avif,image/webp,image/jpeg,image/png"
+                          onChange={(e) => void handleFileUpload(e)}
+                          className="hidden"
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            disabled={isUploadingMedia}
+                            onClick={() => fileInputRef.current?.click()}
+                            className="min-h-11 rounded-xl bg-admin-copper px-4 text-xs font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
+                          >
+                            {isUploadingMedia ? (
+                              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Upload className="size-4" aria-hidden="true" />
+                            )}
+                            <span>Unggah Gambar (maks 5MB)</span>
+                          </Button>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <Input
+                            type="url"
+                            value={externalImageUrl}
+                            onChange={(e) => setExternalImageUrl(e.target.value)}
+                            placeholder="Atau tempel URL HTTPS gambar tepercaya..."
+                            className="min-h-11 flex-1 rounded-xl border-admin-border-strong bg-admin-surface font-mono text-xs text-admin-fg"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isUploadingMedia || !externalImageUrl.trim()}
+                            onClick={() => void handleAddExternalUrl()}
+                            className="min-h-11 shrink-0 rounded-xl border-admin-border-strong bg-admin-surface px-3 text-xs text-admin-fg hover:bg-admin-subtle"
+                          >
+                            <ImagePlus className="size-4" aria-hidden="true" />
+                            <span>Tambah</span>
+                          </Button>
+                        </div>
+                      </div>
+
+                      {fieldErrors.images ? (
+                        <p className="text-xs text-admin-danger">{fieldErrors.images[0]}</p>
+                      ) : null}
+
+                      {form.images.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-admin-border-strong p-6 text-center text-xs text-admin-fg-muted">
+                          Belum ada foto produk. Unggah minimal 1 foto kemasan.
+                        </p>
+                      ) : (
+                        <ul className="space-y-2.5">
+                          {form.images.map((img, idx) => (
+                            <li
+                              key={`${img.url}-${idx}`}
+                              className="flex flex-col gap-3 rounded-xl border border-admin-border bg-admin-canvas p-3 sm:flex-row sm:items-center"
+                            >
+                              <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-admin-border bg-[#FFFFFF] p-1.5">
+                                <Image
+                                  src={img.url}
+                                  alt={img.altText || `Foto ${idx + 1}`}
+                                  width={64}
+                                  height={64}
+                                  className="size-full object-contain"
+                                />
+                              </div>
+
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-[11px] text-admin-fg-muted">
+                                    #{idx + 1}
+                                  </span>
+                                  {img.isPrimary ? (
+                                    <span className="rounded-md bg-admin-copper px-2 py-0.5 text-[10px] font-bold text-admin-copper-fg">
+                                      Utama
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <Input
+                                  value={img.altText}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setForm((prev) => {
+                                      const next = [...prev.images];
+                                      next[idx] = { ...next[idx], altText: val };
+                                      return { ...prev, images: next };
+                                    });
+                                  }}
+                                  placeholder="Teks alternatif gambar..."
+                                  className="min-h-11 rounded-lg border-admin-border-strong bg-admin-surface text-xs text-admin-fg"
+                                />
+                              </div>
+
+                              {/* WCAG 2.2 SC 2.5.7 non-drag reorder controls */}
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => handleMoveImage(idx, -1)}
+                                  aria-label={`Naikkan foto ${idx + 1}`}
+                                  title="Naik"
+                                  className="inline-flex size-11 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-surface text-admin-fg disabled:opacity-35"
+                                >
+                                  <ArrowUp className="size-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === form.images.length - 1}
+                                  onClick={() => handleMoveImage(idx, 1)}
+                                  aria-label={`Turunkan foto ${idx + 1}`}
+                                  title="Turun"
+                                  className="inline-flex size-11 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-surface text-admin-fg disabled:opacity-35"
+                                >
+                                  <ArrowDown className="size-4" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={img.isPrimary}
+                                  onClick={() => handleSetPrimaryImage(idx)}
+                                  aria-label={`Jadikan foto ${idx + 1} utama`}
+                                  title="Jadikan Utama"
+                                  className="inline-flex size-11 items-center justify-center rounded-xl border border-admin-border-strong bg-admin-surface text-admin-warning disabled:opacity-35"
+                                >
+                                  <Star
+                                    className={cn("size-4", img.isPrimary && "fill-current")}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveImage(idx)}
+                                  aria-label={`Hapus foto ${idx + 1}`}
+                                  className="inline-flex size-11 items-center justify-center rounded-xl border border-admin-danger/40 bg-admin-danger-tint text-admin-danger"
+                                >
+                                  <Trash2 className="size-4" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {/* Mobile Preview Disclosure */}
+                  <div className="border-t border-admin-border pt-4 lg:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setMobilePreviewOpen((prev) => !prev)}
+                      className="flex min-h-11 w-full items-center justify-between rounded-xl border border-admin-border-strong bg-admin-canvas px-4 text-xs font-semibold text-admin-fg"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Eye className="size-4" aria-hidden="true" />
+                        Lihat Pratinjau Kartu ({completenessItems.score}%)
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "size-4 transition-transform",
+                          mobilePreviewOpen && "rotate-180",
+                        )}
                         aria-hidden="true"
                       />
-                      <span>Atau Tempel URL HTTPS Tepercaya</span>
-                    </div>
-                    <p className="text-[11px] text-copy-muted">
-                      Hanya domain HTTPS tepercaya (seperti res.cloudinary.com).
-                    </p>
-                    <div className="flex gap-2">
-                      <Input
-                        type="url"
-                        value={externalImageUrl}
-                        onChange={(e) => setExternalImageUrl(e.target.value)}
-                        placeholder="https://res.cloudinary.com/..."
-                        disabled={isUploadingMedia || isSaving}
-                        className="h-9 border-surface-border bg-surface text-xs"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isUploadingMedia || isSaving}
-                        onClick={handleAddExternalUrl}
-                        className="h-9 shrink-0 rounded-xl border-surface-border bg-surface px-3 text-xs font-semibold text-copy-primary hover:bg-surface-muted"
-                      >
-                        Tambah
-                      </Button>
-                    </div>
+                    </button>
+                    {mobilePreviewOpen ? (
+                      <div className="mt-4 rounded-xl border border-admin-border bg-admin-canvas p-4">
+                        {LivePreviewContent}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
+              </div>
 
-                {mediaError ? (
-                  <p role="alert" className="text-xs font-medium text-danger">
-                    {mediaError}
-                  </p>
-                ) : null}
-
-                {firstError("images") ? (
-                  <p role="alert" className="text-xs font-medium text-danger">
-                    {firstError("images")}
-                  </p>
-                ) : null}
-
-                {/* Instant Preview List */}
-                {form.images.length > 0 ? (
-                  <div className="space-y-3">
-                    {form.images.map((image, index) => (
-                      <div
-                        key={image.localId}
-                        className="flex flex-col gap-3 rounded-xl border border-surface-border bg-base/50 p-3 sm:flex-row sm:items-center"
-                      >
-                        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-surface-border bg-surface-muted">
-                          <Image
-                            src={image.url}
-                            alt={image.altText || `Pratinjau ${index + 1}`}
-                            fill
-                            sizes="64px"
-                            unoptimized={!isNextOptimizedImageUrl(image.url)}
-                            className="object-cover"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {image.isPrimary ? (
-                              <span className="inline-flex items-center rounded-md bg-accent-dim px-2 py-0.5 text-[11px] font-semibold text-brand">
-                                Foto Utama
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleSetPrimaryImage(image.localId)
-                                }
-                                disabled={isSaving}
-                                className="rounded-md border border-surface-border bg-surface px-2 py-0.5 text-[11px] font-medium text-copy-muted transition-colors hover:border-brand/50 hover:text-brand"
-                              >
-                                Jadikan Utama
-                              </button>
-                            )}
-                            <span className="truncate text-[11px] text-copy-muted">
-                              {image.publicId ? "Cloudinary" : "URL Gambar"}
-                            </span>
-                          </div>
-
-                          <Input
-                            type="text"
-                            value={image.altText}
-                            onChange={(e) =>
-                              handleUpdateImageAlt(
-                                image.localId,
-                                e.target.value,
-                              )
-                            }
-                            placeholder="Teks alternatif gambar (alt text)"
-                            aria-label={`Teks alternatif gambar ${index + 1}`}
-                            disabled={isSaving}
-                            className="h-8 border-surface-border bg-surface text-xs"
-                          />
-                        </div>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={isSaving}
-                          onClick={() => handleRemoveImage(image.localId)}
-                          aria-label={`Hapus gambar ${index + 1}`}
-                          className="shrink-0 self-end text-danger hover:bg-danger/10 hover:text-danger sm:self-center"
-                        >
-                          <Trash2
-                            className="size-4"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="rounded-xl border border-surface-border/70 bg-surface-muted/40 px-4 py-3 text-xs text-copy-muted">
-                    Belum ada foto produk ditambahkan. Minimal 1 foto diperlukan
-                    untuk menyimpan produk.
-                  </p>
-                )}
-              </section>
+              {/* Right: Desktop Sticky Live Preview */}
+              <aside className="hidden overflow-y-auto border-l border-admin-border bg-admin-canvas p-6 lg:col-span-5 lg:block">
+                {LivePreviewContent}
+              </aside>
             </div>
 
-            <DialogFooter className="mx-0 mb-0 rounded-b-3xl border-t border-surface-border bg-surface px-6 py-4">
+            {/* Sticky Solid Footer */}
+            <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-admin-border bg-admin-surface px-5 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 disabled={isSaving}
-                onClick={() => setDialogOpen(false)}
-                className="h-10 rounded-xl border-surface-border bg-surface px-4 text-copy-primary hover:bg-surface-muted"
+                onClick={() => setDrawerOpen(false)}
+                className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas px-4 text-sm text-admin-fg hover:bg-admin-subtle"
               >
                 Batal
               </Button>
               <Button
                 type="submit"
-                disabled={isSaving || isUploadingMedia}
+                disabled={isSaving}
                 aria-busy={isSaving}
-                className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+                className="min-h-11 rounded-xl bg-admin-copper px-5 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
               >
                 {isSaving ? (
                   <>
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                     <span>Menyimpan...</span>
                   </>
-                ) : form.id ? (
-                  "Simpan Perubahan"
                 ) : (
                   "Simpan Produk"
                 )}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Delete Confirmation AlertDialog */}
-      <AlertDialog
+      {/* Level 1 Confirm: Export */}
+      <AdminConfirmDialog
+        open={Boolean(pendingExportFormat)}
+        onOpenChange={(open) => !open && setPendingExportFormat(null)}
+        title={`Ekspor Data Produk (${pendingExportFormat?.toUpperCase() ?? ""})?`}
+        description="File akan mengunduh daftar produk yang sesuai dengan filter dan urutan saat ini."
+        confirmLabel="Unduh Ekspor"
+        isPending={isExporting}
+        onConfirm={handleConfirmExport}
+      />
+
+      {/* Level 1 Confirm: Single Delete */}
+      <AdminConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open && !isDeleting) {
-            setDeleteTarget(null);
-          }
-        }}
-      >
-        <AlertDialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-[1rem] font-bold text-copy-primary">
-              Hapus Produk?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm text-copy-muted">
-              Hapus produk &ldquo;{deleteTarget?.name}&rdquo;? Tindakan ini
-              tidak dapat dibatalkan dan akan menghapus data varian serta gambar
-              terkait.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="bg-surface-muted/50">
-            <AlertDialogCancel
-              disabled={isDeleting}
-              className="rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
-            >
-              Batal
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={(event) => {
-                event.preventDefault();
-                void handleConfirmDelete();
-              }}
-              className="rounded-xl bg-danger text-brand-foreground hover:bg-danger/90"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2
-                    className="size-4 animate-spin"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Menghapus...</span>
-                </>
-              ) : (
-                "Ya, Hapus Produk"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Hapus Produk?"
+        description={
+          <>
+            Produk{" "}
+            <strong className="text-admin-fg">{deleteTarget?.name}</strong>{" "}
+            beserta harga ukurannya akan dihapus permanen.
+          </>
+        }
+        confirmLabel="Hapus Produk"
+        destructive
+        isPending={isDeletingSingle}
+        onConfirm={handleConfirmDeleteSingle}
+      />
+
+      {/* Level 1 Confirm: Bulk Toggle */}
+      <AdminConfirmDialog
+        open={Boolean(bulkLevel1Action)}
+        onOpenChange={(open) => !open && setBulkLevel1Action(null)}
+        title={bulkLevel1Meta.title}
+        description={bulkLevel1Meta.desc}
+        confirmLabel={bulkLevel1Meta.label}
+        isPending={isBulkRunning}
+        onConfirm={handleBulkLevel1Confirm}
+      />
+
+      {/* Level 2 Destructive Confirm: Bulk Delete (HAPUS) */}
+      <AdminDestructiveConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Hapus Permanen ${selectedIds.length} Produk?`}
+        warningText="Tindakan ini tidak dapat dibatalkan. Produk dan gambar yang tidak dipakai produk lain akan dihapus."
+        itemLabels={selectedProducts.map((p) => p.name)}
+        totalCount={selectedIds.length}
+        confirmLabel={`Hapus ${selectedIds.length} Produk`}
+        isPending={isBulkRunning}
+        onConfirm={handleBulkDeleteConfirm}
+      />
     </div>
   );
 }

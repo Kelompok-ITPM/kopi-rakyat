@@ -54,7 +54,7 @@ export function TotpQrCode({ value, sizePx = 208 }: TotpQrCodeProps) {
   }, [value]);
 
   return (
-    <div className="inline-flex items-center justify-center rounded-2xl border border-surface-border bg-surface p-3 shadow-xs">
+    <div className="inline-flex items-center justify-center rounded-2xl border border-admin-border-strong bg-[#FFFFFF] p-3.5 shadow-xs">
       <svg
         width={sizePx}
         height={sizePx}

@@ -532,7 +532,7 @@ function DesktopLivingStudioStage({
       <div
         ref={stageRef}
         onPointerMove={handleStagePointerMove}
-        className="sticky top-0 flex h-[100svh] w-full flex-col overflow-hidden px-6 pt-20 pb-4 lg:px-10 xl:px-12"
+        className="sticky top-0 flex h-[100svh] w-full flex-col overflow-hidden px-6 pt-[calc(5rem+var(--kr-announcement-h,0px))] pb-4 lg:px-10 xl:px-12"
       >
         {/* Ambient glow per variant (radial gradients only — zero blur filters) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">

@@ -138,12 +138,12 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
   return (
     <div className="space-y-5">
       {/* Header Row */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-surface-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-admin-border bg-admin-surface p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-[1rem] font-bold text-copy-primary">
+          <h2 className="text-[1rem] font-semibold text-admin-fg">
             Perangkat &amp; Sesi Aktif
           </h2>
-          <p className="mt-0.5 text-sm text-copy-muted">
+          <p className="mt-0.5 text-sm text-admin-fg-muted">
             Daftar seluruh sesi login yang masih berlaku. Pencabutan sesi
             berlaku seketika tanpa jeda cache.
           </p>
@@ -154,7 +154,7 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
           variant="outline"
           disabled={otherSessionsCount === 0 || isRevokingOthers || isRefreshing}
           onClick={() => setRevokeAllOpen(true)}
-          className="h-10 shrink-0 rounded-xl border-danger/30 bg-surface px-4 text-sm font-semibold text-danger hover:bg-danger/10 hover:text-danger disabled:border-surface-border disabled:text-copy-muted"
+          className="min-h-11 shrink-0 rounded-xl border-admin-danger/45 bg-admin-danger-tint px-4 text-sm font-semibold text-admin-danger hover:brightness-110 disabled:border-admin-border disabled:bg-admin-canvas disabled:text-admin-fg-muted"
         >
           <LogOut className="size-4" strokeWidth={1.75} aria-hidden="true" />
           <span>Keluar dari Semua Perangkat Lain</span>
@@ -164,11 +164,12 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
       {feedback ? (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
+          aria-live={feedback.type === "error" ? "assertive" : "polite"}
           className={cn(
             "flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm",
             feedback.type === "success"
-              ? "border-success/25 bg-success/10 text-success"
-              : "border-danger/25 bg-danger/10 text-danger",
+              ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+              : "border-admin-danger/45 bg-admin-danger-tint text-admin-danger",
           )}
         >
           {feedback.type === "success" ? (
@@ -188,7 +189,7 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
         </div>
       ) : null}
 
-      {/* Sessions List */}
+      {/* Responsive Sessions Card List */}
       <div className="space-y-3">
         {sessions.map((session) => {
           const parsedDevice = parseUserAgentSummary(session.userAgent);
@@ -203,19 +204,19 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
             <article
               key={session.id}
               className={cn(
-                "flex flex-col gap-4 rounded-2xl border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between",
+                "flex flex-col gap-4 rounded-2xl border bg-admin-surface p-5 sm:flex-row sm:items-center sm:justify-between",
                 session.isCurrent
-                  ? "border-brand/35"
-                  : "border-surface-border",
+                  ? "border-admin-copper/60"
+                  : "border-admin-border",
               )}
             >
-              <div className="flex items-start gap-3.5 min-w-0">
+              <div className="flex min-w-0 items-start gap-3.5">
                 <div
                   className={cn(
                     "flex size-10 shrink-0 items-center justify-center rounded-xl",
                     session.isCurrent
-                      ? "bg-brand text-brand-foreground"
-                      : "bg-surface-muted text-copy-muted",
+                      ? "bg-admin-copper text-admin-copper-fg"
+                      : "bg-admin-subtle text-admin-fg-muted",
                   )}
                 >
                   <DeviceIcon
@@ -227,20 +228,20 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
 
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-copy-primary">
+                    <h3 className="text-sm font-semibold text-admin-fg">
                       {parsedDevice.label}
                     </h3>
                     {session.isCurrent ? (
                       <Badge
                         variant="secondary"
-                        className="rounded-lg bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success"
+                        className="rounded-lg bg-admin-success-tint px-2.5 py-0.5 text-xs font-semibold text-admin-success"
                       >
                         Sesi saat ini
                       </Badge>
                     ) : null}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-copy-muted tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-admin-fg-muted tabular-nums">
                     <span className="inline-flex items-center gap-1.5">
                       <Globe
                         className="size-3.5 shrink-0"
@@ -249,7 +250,7 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
                       />
                       <span>
                         IP:{" "}
-                        <strong className="font-semibold text-copy-primary">
+                        <strong className="font-mono font-semibold text-admin-cream">
                           {session.ipAddress?.trim() || "Akses Lokal"}
                         </strong>
                       </span>
@@ -261,11 +262,13 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
-                      <span>Masuk: {formatDateTimeId(session.createdAt)}</span>
+                      <span className="font-mono">
+                        Masuk: {formatDateTimeId(session.createdAt)}
+                      </span>
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-copy-muted tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-admin-fg-muted tabular-nums">
                     <span>
                       Aktivitas terakhir: {formatDateTimeId(session.updatedAt)}
                     </span>
@@ -278,17 +281,16 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
 
               <div className="flex shrink-0 items-center justify-end">
                 {session.isCurrent ? (
-                  <span className="rounded-xl bg-surface-muted px-3 py-1.5 text-xs font-medium text-copy-muted">
+                  <span className="rounded-xl bg-admin-subtle px-3 py-2 text-xs font-medium text-admin-fg-muted">
                     Aktif di perangkat ini
                   </span>
                 ) : (
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     disabled={isRevokingOne || isRevokingOthers || isRefreshing}
                     onClick={() => setRevokeTarget(session)}
-                    className="rounded-xl border-danger/30 bg-surface text-xs font-semibold text-danger hover:bg-danger/10 hover:text-danger"
+                    className="min-h-11 w-full rounded-xl border-admin-danger/45 bg-admin-danger-tint px-4 text-xs font-semibold text-admin-danger hover:brightness-110 sm:w-auto"
                   >
                     <Trash2
                       className="size-3.5"
@@ -313,37 +315,36 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
           }
         }}
       >
-        <AlertDialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
+        <AlertDialogContent className="admin-console-dark rounded-2xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-[1rem] font-bold text-copy-primary">
+            <AlertDialogTitle className="font-display text-lg font-semibold text-admin-fg">
               Cabut Sesi Perangkat Ini?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm text-copy-muted">
+            <AlertDialogDescription className="text-sm text-admin-fg-muted">
               Perangkat{" "}
-              <span className="font-semibold text-copy-primary">
+              <span className="font-semibold text-admin-fg">
                 {revokeTarget
                   ? parseUserAgentSummary(revokeTarget.userAgent).label
                   : ""}
               </span>{" "}
-              ({revokeTarget?.ipAddress?.trim() || "Akses Lokal"}) akan langsung keluar
-              dari panel admin.
+              ({revokeTarget?.ipAddress?.trim() || "Akses Lokal"}) akan langsung
+              keluar dari panel admin.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="bg-surface-muted/50">
+          <AlertDialogFooter className="gap-2">
             <AlertDialogCancel
               disabled={isRevokingOne}
-              className="rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
+              className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg hover:bg-admin-subtle hover:text-admin-fg"
             >
               Batal
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
               disabled={isRevokingOne}
               onClick={(event) => {
                 event.preventDefault();
                 void handleConfirmRevokeOne();
               }}
-              className="rounded-xl bg-danger text-brand-foreground hover:bg-danger/90"
+              className="min-h-11 rounded-xl bg-admin-danger-solid text-admin-fg hover:bg-admin-danger-solid-hover"
             >
               {isRevokingOne ? (
                 <>
@@ -371,34 +372,33 @@ export function ActiveSessionsTab({ sessions }: ActiveSessionsTabProps) {
           }
         }}
       >
-        <AlertDialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
+        <AlertDialogContent className="admin-console-dark rounded-2xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-[1rem] font-bold text-copy-primary">
+            <AlertDialogTitle className="font-display text-lg font-semibold text-admin-fg">
               Keluar dari Semua Perangkat Lain?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm text-copy-muted">
+            <AlertDialogDescription className="text-sm text-admin-fg-muted">
               Sebanyak{" "}
-              <span className="font-semibold text-copy-primary tabular-nums">
+              <span className="font-semibold text-admin-fg tabular-nums">
                 {otherSessionsCount} sesi lain
               </span>{" "}
               akan segera dicabut. Sesi Anda di perangkat ini tetap aktif.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="bg-surface-muted/50">
+          <AlertDialogFooter className="gap-2">
             <AlertDialogCancel
               disabled={isRevokingOthers}
-              className="rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
+              className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg hover:bg-admin-subtle hover:text-admin-fg"
             >
               Batal
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
               disabled={isRevokingOthers}
               onClick={(event) => {
                 event.preventDefault();
                 void handleConfirmRevokeOthers();
               }}
-              className="rounded-xl bg-danger text-brand-foreground hover:bg-danger/90"
+              className="min-h-11 rounded-xl bg-admin-danger-solid text-admin-fg hover:bg-admin-danger-solid-hover"
             >
               {isRevokingOthers ? (
                 <>

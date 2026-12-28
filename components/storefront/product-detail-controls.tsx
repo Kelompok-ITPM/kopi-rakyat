@@ -11,6 +11,7 @@ import { Check, Coffee, ExternalLink, Share2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { ROASTERY_EASE } from "@/components/storefront/motion-primitives";
 import { formatRupiah } from "@/lib/format";
+import { trackOutboundClick } from "@/lib/track-outbound-click";
 import type { Dictionary } from "@/lib/i18n";
 import type { PublicProductDetail } from "@/lib/queries/products";
 import { cn } from "@/lib/utils";
@@ -425,6 +426,12 @@ export function ProductDetailControls({
               href={product.shopeeUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackOutboundClick({
+                  target: "SHOPEE_PDP",
+                  productId: product.id,
+                })
+              }
               className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-semibold text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base"
             >
               <span>{copy.buyOnShopee}</span>
@@ -449,6 +456,12 @@ export function ProductDetailControls({
               href={product.tokopediaUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackOutboundClick({
+                  target: "TOKOPEDIA_PDP",
+                  productId: product.id,
+                })
+              }
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-surface-border bg-surface px-6 text-sm font-semibold text-copy-primary transition-colors duration-150 ease-out hover:border-brand/50 hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-base"
             >
               <span>{copy.buyOnTokopedia}</span>
@@ -493,6 +506,12 @@ export function ProductDetailControls({
               href={product.shopeeUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackOutboundClick({
+                  target: "SHOPEE_PDP",
+                  productId: product.id,
+                })
+              }
               tabIndex={stickyBarVisible ? 0 : -1}
               className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition-colors duration-150 hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >

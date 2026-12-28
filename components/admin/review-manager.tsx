@@ -1,11 +1,10 @@
 "use client";
 
 import {
-  useId,
+  useEffect,
   useMemo,
   useRef,
   useState,
-  useTransition,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -13,42 +12,37 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  Download,
+  Eye,
   Loader2,
   MessageSquareQuote,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
   Star,
   Trash2,
   X,
 } from "lucide-react";
 import {
+  bulkDeleteTestimonialsAction,
+  bulkToggleTestimonialsAction,
   createTestimonialAction,
   deleteTestimonialAction,
   toggleTestimonialPublishAction,
   updateTestimonialAction,
 } from "@/app/actions/testimonials";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
+  AdminConfirmDialog,
+  AdminDestructiveConfirmDialog,
+} from "@/components/admin/admin-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -59,29 +53,41 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { TestimonialSource } from "@/generated/prisma/enums";
-import { TESTIMONIAL_SOURCES } from "@/lib/constants";
+import type { TestimonialSource } from "@/generated/prisma/enums";
+import { downloadAdminExport } from "@/lib/admin-export-client";
 import type {
   AdminProductSelectOption,
   AdminTestimonialItem,
 } from "@/lib/queries/admin";
 import { cn } from "@/lib/utils";
+import { MAX_BULK_BATCH_SIZE } from "@/lib/validators/product";
+
+type SourceFilter = "ALL" | TestimonialSource;
+type RatingFilter = "ALL" | "5" | "4" | "low";
+type StatusFilter = "ALL" | "PUBLISHED" | "HIDDEN";
+type SortOption = "newest" | "rating-desc" | "rating-asc" | "author-asc";
+
+const SOURCE_OPTIONS: readonly TestimonialSource[] = [
+  "Shopee",
+  "WhatsApp",
+  "Google",
+  "Lainnya",
+];
 
 interface ReviewManagerProps {
   initialTestimonials: AdminTestimonialItem[];
   productOptions: AdminProductSelectOption[];
+  initialOpenNew?: boolean;
 }
 
 interface ReviewFormState {
-  id: string | null;
   authorName: string;
   source: TestimonialSource;
   rating: number;
@@ -90,174 +96,334 @@ interface ReviewFormState {
   isPublished: boolean;
 }
 
-interface FeedbackBanner {
-  type: "success" | "error";
-  message: string;
-}
-
-const NO_PRODUCT_SENTINEL = "__none__";
-const MAX_CONTENT_LENGTH = 600;
-
-function createEmptyReviewState(): ReviewFormState {
+function createEmptyFormState(): ReviewFormState {
   return {
-    id: null,
     authorName: "",
-    source: TestimonialSource.Shopee,
+    source: "Shopee",
     rating: 5,
-    productId: NO_PRODUCT_SENTINEL,
+    productId: "",
     content: "",
     isPublished: true,
-  };
-}
-
-function createEditReviewState(item: AdminTestimonialItem): ReviewFormState {
-  return {
-    id: item.id,
-    authorName: item.authorName,
-    source: item.source,
-    rating: item.rating,
-    productId: item.productId ?? NO_PRODUCT_SENTINEL,
-    content: item.content,
-    isPublished: item.isPublished,
   };
 }
 
 export function ReviewManager({
   initialTestimonials,
   productOptions,
+  initialOpenNew = false,
 }: ReviewManagerProps) {
   const router = useRouter();
-  const [isRefreshing, startRefresh] = useTransition();
+  const [testimonials, setTestimonials] =
+    useState<AdminTestimonialItem[]>(initialTestimonials);
+  const [prevInitialTestimonials, setPrevInitialTestimonials] =
+    useState<AdminTestimonialItem[]>(initialTestimonials);
+  if (prevInitialTestimonials !== initialTestimonials) {
+    setPrevInitialTestimonials(initialTestimonials);
+    setTestimonials(initialTestimonials);
+  }
 
-  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState<ReviewFormState>(() =>
-    createEmptyReviewState(),
-  );
+  // Filters & sorting
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("ALL");
+  const [ratingFilter, setRatingFilter] = useState<RatingFilter>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [sortOption, setSortOption] = useState<SortOption>("newest");
+
+  // Selection
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  // Feedback
+  const [banner, setBanner] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  // Confirmations & export
+  const [pendingExportFormat, setPendingExportFormat] = useState<"csv" | "json" | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminTestimonialItem | null>(null);
+  const [isDeletingSingle, setIsDeletingSingle] = useState(false);
+  const [bulkLevel1Action, setBulkLevel1Action] = useState<null | "publish" | "hide">(null);
+  const [isBulkRunning, setIsBulkRunning] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [busyRowId, setBusyRowId] = useState<string | null>(null);
+
+  // Slide-over drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<AdminTestimonialItem | null>(null);
+  const [form, setForm] = useState<ReviewFormState>(createEmptyFormState);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
 
-  const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] =
-    useState<AdminTestimonialItem | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deepLinkRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkRef.current) return;
+    if (initialOpenNew) {
+      deepLinkRef.current = true;
+      openCreateDrawer();
+    }
+  }, [initialOpenNew]);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sourceFilter, setSourceFilter] = useState<string>("ALL");
-  const [ratingFilter, setRatingFilter] = useState<string>("ALL");
-  const [publishFilter, setPublishFilter] = useState<string>("ALL");
+  function openCreateDrawer() {
+    setEditingItem(null);
+    setForm(createEmptyFormState());
+    setFormError(null);
+    setFieldErrors({});
+    setMobilePreviewOpen(false);
+    setDrawerOpen(true);
+  }
 
-  const formIdPrefix = useId();
-  const ratingRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  function openEditDrawer(item: AdminTestimonialItem) {
+    setEditingItem(item);
+    setForm({
+      authorName: item.authorName,
+      source: item.source,
+      rating: item.rating,
+      productId: item.productId ?? "",
+      content: item.content,
+      isPublished: item.isPublished,
+    });
+    setFormError(null);
+    setFieldErrors({});
+    setMobilePreviewOpen(false);
+    setDrawerOpen(true);
+  }
 
-  const publishedCount = initialTestimonials.filter(
-    (item) => item.isPublished,
-  ).length;
-  const draftCount = initialTestimonials.length - publishedCount;
+  const summary = useMemo(() => {
+    const published = testimonials.filter((t) => t.isPublished).length;
+    const avg =
+      testimonials.length > 0
+        ? testimonials.reduce((acc, t) => acc + t.rating, 0) / testimonials.length
+        : 0;
+    return {
+      published,
+      hidden: testimonials.length - published,
+      average: avg.toFixed(1),
+      total: testimonials.length,
+    };
+  }, [testimonials]);
 
-  const hasActiveFilters =
-    searchQuery.trim() !== "" ||
-    sourceFilter !== "ALL" ||
-    ratingFilter !== "ALL" ||
-    publishFilter !== "ALL";
-
-  const filteredTestimonials = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-
-    return initialTestimonials.filter((item) => {
-      if (sourceFilter !== "ALL" && item.source !== sourceFilter) {
-        return false;
-      }
-
-      if (ratingFilter === "5" && item.rating !== 5) {
-        return false;
-      }
-      if (ratingFilter === "4" && item.rating !== 4) {
-        return false;
-      }
-      if (ratingFilter === "1-3" && item.rating > 3) {
-        return false;
-      }
-
-      if (publishFilter === "PUBLISHED" && !item.isPublished) {
-        return false;
-      }
-      if (publishFilter === "HIDDEN" && item.isPublished) {
-        return false;
-      }
-
-      if (normalizedQuery) {
-        const haystack = [
-          item.authorName,
-          item.content,
-          item.product?.name ?? "",
-        ]
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = testimonials.filter((item) => {
+      if (q) {
+        const hay = [item.authorName, item.content, item.product?.name ?? ""]
           .join(" ")
           .toLowerCase();
-        if (!haystack.includes(normalizedQuery)) {
-          return false;
-        }
+        if (!hay.includes(q)) return false;
       }
-
+      if (sourceFilter !== "ALL" && item.source !== sourceFilter) return false;
+      if (ratingFilter === "5" && item.rating !== 5) return false;
+      if (ratingFilter === "4" && item.rating !== 4) return false;
+      if (ratingFilter === "low" && item.rating > 3) return false;
+      if (statusFilter === "PUBLISHED" && !item.isPublished) return false;
+      if (statusFilter === "HIDDEN" && item.isPublished) return false;
       return true;
     });
-  }, [
-    initialTestimonials,
-    searchQuery,
-    sourceFilter,
-    ratingFilter,
-    publishFilter,
-  ]);
 
-  const handleResetFilters = () => {
+    const sorted = [...list];
+    if (sortOption === "rating-desc") {
+      sorted.sort((a, b) => b.rating - a.rating);
+    } else if (sortOption === "rating-asc") {
+      sorted.sort((a, b) => a.rating - b.rating);
+    } else if (sortOption === "author-asc") {
+      sorted.sort((a, b) => a.authorName.localeCompare(b.authorName, "id"));
+    } else {
+      sorted.sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    }
+    return sorted;
+  }, [testimonials, searchQuery, sourceFilter, ratingFilter, statusFilter, sortOption]);
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    sourceFilter !== "ALL" ||
+    ratingFilter !== "ALL" ||
+    statusFilter !== "ALL";
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const selectedItems = useMemo(
+    () => testimonials.filter((t) => selectedSet.has(t.id)),
+    [testimonials, selectedSet],
+  );
+  const selectableFilteredIds = useMemo(
+    () => filteredItems.slice(0, MAX_BULK_BATCH_SIZE).map((t) => t.id),
+    [filteredItems],
+  );
+  const allFilteredSelected =
+    selectableFilteredIds.length > 0 &&
+    selectableFilteredIds.every((id) => selectedSet.has(id));
+
+  function toggleSelectAll() {
+    setSelectedIds(allFilteredSelected ? [] : selectableFilteredIds);
+  }
+
+  function toggleSelectRow(id: string) {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      if (prev.length >= MAX_BULK_BATCH_SIZE) {
+        setBanner({
+          type: "error",
+          message: `Maksimal ${MAX_BULK_BATCH_SIZE} testimoni dapat dipilih sekaligus.`,
+        });
+        return prev;
+      }
+      return [...prev, id];
+    });
+  }
+
+  function resetFilters() {
     setSearchQuery("");
     setSourceFilter("ALL");
     setRatingFilter("ALL");
-    setPublishFilter("ALL");
-  };
+    setStatusFilter("ALL");
+    setSortOption("newest");
+  }
 
-  const openCreateDialog = () => {
-    setForm(createEmptyReviewState());
-    setFormError(null);
-    setFieldErrors({});
-    setDialogOpen(true);
-  };
-
-  const openEditDialog = (item: AdminTestimonialItem) => {
-    setForm(createEditReviewState(item));
-    setFormError(null);
-    setFieldErrors({});
-    setDialogOpen(true);
-  };
-
-  const handleRatingKeyDown = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    starValue: number,
-  ) => {
-    let nextValue: number | null = null;
-    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-      nextValue = starValue < 5 ? starValue + 1 : 5;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-      nextValue = starValue > 1 ? starValue - 1 : 1;
-    } else if (event.key === "Home") {
-      nextValue = 1;
-    } else if (event.key === "End") {
-      nextValue = 5;
+  async function handleConfirmExport() {
+    if (!pendingExportFormat) return;
+    setIsExporting(true);
+    const res = await downloadAdminExport({
+      resource: "testimonials",
+      format: pendingExportFormat,
+      q: searchQuery.trim() || undefined,
+      source: sourceFilter,
+      rating: ratingFilter,
+      status: statusFilter,
+      sort: sortOption,
+    });
+    setIsExporting(false);
+    setPendingExportFormat(null);
+    if (res.ok) {
+      setBanner({
+        type: "success",
+        message: `File ekspor berhasil diunduh: ${res.filename}`,
+      });
+    } else {
+      setBanner({ type: "error", message: res.error });
     }
+  }
 
-    if (nextValue !== null) {
-      event.preventDefault();
-      setForm((prev) => ({ ...prev, rating: nextValue }));
-      ratingRefs.current[nextValue - 1]?.focus();
-    }
-  };
+  async function handleQuickToggle(item: AdminTestimonialItem) {
+    setBusyRowId(item.id);
+    const nextValue = !item.isPublished;
+    const res = await toggleTestimonialPublishAction({
+      id: item.id,
+      isPublished: nextValue,
+    });
+    setBusyRowId(null);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (isSaving) {
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
       return;
     }
+
+    setTestimonials((prev) =>
+      prev.map((t) => (t.id === item.id ? { ...t, isPublished: nextValue } : t)),
+    );
+    setBanner({
+      type: "success",
+      message: `Testimoni "${item.authorName}" ${nextValue ? "dipublikasikan" : "disembunyikan"}.`,
+    });
+    router.refresh();
+  }
+
+  async function handleConfirmDeleteSingle() {
+    if (!deleteTarget) return;
+    setIsDeletingSingle(true);
+    const res = await deleteTestimonialAction({ id: deleteTarget.id });
+    setIsDeletingSingle(false);
+
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
+      setDeleteTarget(null);
+      return;
+    }
+
+    setTestimonials((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+    setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+    setBanner({
+      type: "success",
+      message: `Testimoni dari "${deleteTarget.authorName}" berhasil dihapus.`,
+    });
+    setDeleteTarget(null);
+    router.refresh();
+  }
+
+  async function handleBulkLevel1Confirm() {
+    if (!bulkLevel1Action || selectedIds.length === 0) return;
+    setIsBulkRunning(true);
+    const isPublished = bulkLevel1Action === "publish";
+    const res = await bulkToggleTestimonialsAction({
+      ids: selectedIds,
+      isPublished,
+    });
+    setIsBulkRunning(false);
+    setBulkLevel1Action(null);
+
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
+      return;
+    }
+
+    setTestimonials((prev) =>
+      prev.map((t) => (selectedSet.has(t.id) ? { ...t, isPublished } : t)),
+    );
+    setSelectedIds([]);
+    setBanner({
+      type: "success",
+      message: `${res.data.affectedCount} testimoni berhasil ${isPublished ? "dipublikasikan" : "disembunyikan"}.`,
+    });
+    router.refresh();
+  }
+
+  async function handleBulkDeleteConfirm(confirmationText: "HAPUS") {
+    if (selectedIds.length === 0) return;
+    setIsBulkRunning(true);
+    const res = await bulkDeleteTestimonialsAction({
+      ids: selectedIds,
+      confirmationText,
+    });
+    setIsBulkRunning(false);
+    setBulkDeleteOpen(false);
+
+    if (!res.ok) {
+      setBanner({ type: "error", message: res.error });
+      return;
+    }
+
+    setTestimonials((prev) => prev.filter((t) => !selectedSet.has(t.id)));
+    setSelectedIds([]);
+    setBanner({
+      type: "success",
+      message: `${res.data.deletedCount} testimoni berhasil dihapus permanen.`,
+    });
+    router.refresh();
+  }
+
+  function handleRatingKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setForm((prev) => ({ ...prev, rating: Math.min(5, prev.rating + 1) }));
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault();
+      setForm((prev) => ({ ...prev, rating: Math.max(1, prev.rating - 1) }));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setForm((prev) => ({ ...prev, rating: 1 }));
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setForm((prev) => ({ ...prev, rating: 5 }));
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving) return;
 
     setFormError(null);
     setFieldErrors({});
@@ -268,749 +434,741 @@ export function ReviewManager({
       source: form.source,
       rating: form.rating,
       content: form.content,
-      productId:
-        form.productId === NO_PRODUCT_SENTINEL ? null : form.productId,
+      productId: form.productId || null,
       isPublished: form.isPublished,
     };
 
-    try {
-      const result = form.id
-        ? await updateTestimonialAction({ id: form.id, ...payload })
-        : await createTestimonialAction(payload);
+    const res = editingItem
+      ? await updateTestimonialAction({ ...payload, id: editingItem.id })
+      : await createTestimonialAction(payload);
 
-      if (!result.ok) {
-        setFormError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
-        return;
-      }
+    setIsSaving(false);
 
-      setDialogOpen(false);
-      setFeedback({
-        type: "success",
-        message: form.id
-          ? "Testimoni berhasil diperbarui."
-          : "Testimoni baru berhasil ditambahkan.",
-      });
-      startRefresh(() => {
-        router.refresh();
-      });
-    } catch {
-      setFormError("Terjadi kesalahan saat menyimpan testimoni. Coba lagi.");
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleQuickToggle = async (item: AdminTestimonialItem) => {
-    if (pendingToggleId) {
+    if (!res.ok) {
+      setFormError(res.error);
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
       return;
     }
 
-    setPendingToggleId(item.id);
-    setFeedback(null);
+    setDrawerOpen(false);
+    setBanner({
+      type: "success",
+      message: editingItem
+        ? `Testimoni dari "${form.authorName}" berhasil diperbarui.`
+        : `Testimoni baru dari "${form.authorName}" berhasil ditambahkan.`,
+    });
+    router.refresh();
+  }
 
-    try {
-      const nextPublished = !item.isPublished;
-      const result = await toggleTestimonialPublishAction({
-        id: item.id,
-        isPublished: nextPublished,
-      });
+  const linkedProductName =
+    productOptions.find((p) => p.id === form.productId)?.name ?? null;
 
-      if (!result.ok) {
-        setFeedback({ type: "error", message: result.error });
-        return;
-      }
-
-      setFeedback({
-        type: "success",
-        message: nextPublished
-          ? `Testimoni dari "${item.authorName}" kini dipublikasikan di etalase.`
-          : `Testimoni dari "${item.authorName}" disembunyikan dari etalase.`,
-      });
-      startRefresh(() => {
-        router.refresh();
-      });
-    } catch {
-      setFeedback({
-        type: "error",
-        message: "Gagal mengubah status publikasi testimoni.",
-      });
-    } finally {
-      setPendingToggleId(null);
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget || isDeleting) {
-      return;
-    }
-
-    setIsDeleting(true);
-    setFeedback(null);
-
-    try {
-      const result = await deleteTestimonialAction({ id: deleteTarget.id });
-      if (!result.ok) {
-        setFeedback({ type: "error", message: result.error });
-        setDeleteTarget(null);
-        return;
-      }
-
-      const authorName = deleteTarget.authorName;
-      setDeleteTarget(null);
-      setFeedback({
-        type: "success",
-        message: `Testimoni dari "${authorName}" berhasil dihapus.`,
-      });
-      startRefresh(() => {
-        router.refresh();
-      });
-    } catch {
-      setFeedback({
-        type: "error",
-        message: "Gagal menghapus testimoni. Silakan coba lagi.",
-      });
-      setDeleteTarget(null);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const firstError = (field: string): string | undefined =>
-    fieldErrors[field]?.[0];
-
-  const contentLength = form.content.length;
-  const isContentOverLimit = contentLength > MAX_CONTENT_LENGTH;
+  const LivePreviewCard = (
+    <div className="space-y-3">
+      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-admin-cream">
+        Pratinjau Kartu Testimoni
+      </p>
+      <article className="rounded-2xl border border-[#E4D9CB] bg-[#FAF7F2] p-5 text-[#1C1613] shadow-lg">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-0.5 text-[#B86B2B]" aria-label={`Rating ${form.rating} dari 5`}>
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Star
+                key={i}
+                className={cn(
+                  "size-4",
+                  i < form.rating ? "fill-current" : "text-[#E4D9CB]",
+                )}
+                aria-hidden="true"
+              />
+            ))}
+          </div>
+          <span className="rounded-lg bg-[#F2EBE1] px-2 py-0.5 text-[11px] font-semibold text-[#5C3A21]">
+            {form.source}
+          </span>
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-[#1C1613]">
+          &ldquo;{form.content || "Tulis ulasan pelanggan di formulir untuk melihat pratinjau langsung."}&rdquo;
+        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E4D9CB] pt-3">
+          <p className="text-sm font-semibold text-[#1C1613]">
+            {form.authorName || "Nama Pelanggan"}
+          </p>
+          {linkedProductName ? (
+            <span className="rounded-full bg-[#5C3A21] px-2.5 py-0.5 text-[11px] font-medium text-[#FAF7F2]">
+              {linkedProductName}
+            </span>
+          ) : null}
+        </div>
+      </article>
+    </div>
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 pb-24">
+      {/* Header */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-copy-primary">
-              Kelola Testimoni
-            </h1>
-            <span className="inline-flex items-center rounded-lg bg-surface-muted px-2.5 py-1 text-xs font-semibold text-copy-muted tabular-nums">
-              {publishedCount} dipublikasikan · {draftCount} disembunyikan
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-copy-muted">
-            Kurasi ulasan pelanggan terverifikasi dari Shopee, WhatsApp, dan
-            Google untuk ditampilkan di beranda dan halaman testimoni.
+          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] text-admin-fg sm:text-[1.75rem]">
+            Kelola Testimoni
+          </h1>
+          <p className="mt-1 text-sm text-admin-fg-muted tabular-nums">
+            {summary.published} tayang · {summary.hidden} disembunyikan ·
+            Rata-rata {summary.average} / 5.0
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={openCreateDialog}
-          className="h-10 shrink-0 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
-        >
-          <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>Tambah Testimoni</span>
-        </Button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 rounded-xl border-admin-border-strong bg-admin-surface px-4 text-sm font-semibold text-admin-fg hover:bg-admin-subtle hover:text-admin-fg"
+              >
+                <Download className="size-4" aria-hidden="true" />
+                <span>Ekspor</span>
+                <ChevronDown className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="admin-console-dark rounded-xl border border-admin-border-strong bg-admin-surface text-admin-fg"
+            >
+              <DropdownMenuItem
+                onSelect={() => setPendingExportFormat("csv")}
+                className="min-h-11 cursor-pointer rounded-lg text-sm focus:bg-admin-subtle focus:text-admin-fg"
+              >
+                Ekspor CSV (mengikuti filter)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => setPendingExportFormat("json")}
+                className="min-h-11 cursor-pointer rounded-lg text-sm focus:bg-admin-subtle focus:text-admin-fg"
+              >
+                Ekspor JSON (mengikuti filter)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-      {/* Feedback Banner */}
-      {feedback ? (
+          <Button
+            type="button"
+            onClick={openCreateDrawer}
+            className="min-h-11 rounded-xl bg-admin-copper px-4 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>Tambah Testimoni</span>
+          </Button>
+        </div>
+      </section>
+
+      {/* Banner */}
+      {banner ? (
         <div
-          role={feedback.type === "error" ? "alert" : "status"}
+          role={banner.type === "error" ? "alert" : "status"}
+          aria-live={banner.type === "error" ? "assertive" : "polite"}
           className={cn(
-            "flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm",
-            feedback.type === "success"
-              ? "border-success/25 bg-success/10 text-success"
-              : "border-danger/25 bg-danger/10 text-danger",
+            "flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+            banner.type === "success"
+              ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+              : "border-admin-danger/45 bg-admin-danger-tint text-admin-danger",
           )}
         >
-          {feedback.type === "success" ? (
-            <CheckCircle2
-              className="mt-0.5 size-4 shrink-0"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          ) : (
-            <AlertCircle
-              className="mt-0.5 size-4 shrink-0"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          )}
-          <span>{feedback.message}</span>
+          <div className="flex items-start gap-2.5">
+            {banner.type === "success" ? (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{banner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Tutup pemberitahuan"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-black/20"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
       ) : null}
 
-      {/* Testimonials Table or Empty State */}
-      {initialTestimonials.length === 0 ? (
-        <div className="rounded-2xl border border-surface-border bg-surface px-6 py-16 text-center">
-          <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
-            <MessageSquareQuote
-              className="size-6"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-          </div>
-          <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
-            Belum ada testimoni terkurasi.
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
-            Tambahkan ulasan terbaik dari pembeli Kopi Rakyat agar tampil di
-            halaman publik.
-          </p>
-          <div className="mt-6">
-            <Button
-              type="button"
-              onClick={openCreateDialog}
-              className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
-            >
-              <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Tambah Testimoni</span>
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* Quick Search & Filter Toolbar */}
-          <div className="space-y-3 rounded-2xl border border-surface-border bg-surface p-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <div className="relative md:col-span-5">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-copy-muted"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama pelanggan, isi ulasan, produk terkait..."
-                  aria-label="Cari testimoni"
-                  className="h-10 rounded-xl border-surface-border bg-base/50 pl-9 pr-9 text-sm"
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Hapus pencarian testimoni"
-                    className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-copy-muted hover:bg-surface-muted hover:text-copy-primary"
-                  >
-                    <X
-                      className="size-3.5"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="md:col-span-3">
-                <Select value={sourceFilter} onValueChange={setSourceFilter}>
-                  <SelectTrigger
-                    aria-label="Filter sumber testimoni"
-                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
-                  >
-                    <SelectValue placeholder="Semua Sumber" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Sumber</SelectItem>
-                    {TESTIMONIAL_SOURCES.map((source) => (
-                      <SelectItem key={source} value={source}>
-                        {source}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="md:col-span-2">
-                <Select value={ratingFilter} onValueChange={setRatingFilter}>
-                  <SelectTrigger
-                    aria-label="Filter rating testimoni"
-                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
-                  >
-                    <SelectValue placeholder="Semua Rating" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Rating</SelectItem>
-                    <SelectItem value="5">5 Bintang</SelectItem>
-                    <SelectItem value="4">4 Bintang</SelectItem>
-                    <SelectItem value="1-3">1–3 Bintang</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="md:col-span-2">
-                <Select value={publishFilter} onValueChange={setPublishFilter}>
-                  <SelectTrigger
-                    aria-label="Filter status publikasi testimoni"
-                    className="h-10 w-full rounded-xl border-surface-border bg-base/50 text-sm"
-                  >
-                    <SelectValue placeholder="Semua Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua Status</SelectItem>
-                    <SelectItem value="PUBLISHED">Dipublikasikan</SelectItem>
-                    <SelectItem value="HIDDEN">Disembunyikan</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <p className="text-xs font-medium text-copy-muted tabular-nums">
-                Menampilkan{" "}
-                <span className="font-semibold text-copy-primary">
-                  {filteredTestimonials.length}
-                </span>{" "}
-                dari{" "}
-                <span className="font-semibold text-copy-primary">
-                  {initialTestimonials.length}
-                </span>{" "}
-                testimoni
-              </p>
-
-              {hasActiveFilters ? (
-                <Button
+      {/* Filter & Sort Toolbar */}
+      {testimonials.length > 0 ? (
+        <section
+          aria-label="Pencarian dan filter testimoni"
+          className="space-y-3 rounded-2xl border border-admin-border bg-admin-surface p-4"
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="relative md:col-span-5">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-admin-fg-muted"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama pelanggan, isi ulasan, atau produk..."
+                className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas pl-10 pr-12 text-sm text-admin-fg placeholder:text-admin-placeholder"
+              />
+              {searchQuery ? (
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleResetFilters}
-                  className="h-8 rounded-xl border-surface-border bg-surface px-3 text-xs font-semibold text-copy-primary hover:bg-surface-muted"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Hapus pencarian testimoni"
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-admin-fg-muted hover:text-admin-fg"
                 >
-                  <RotateCcw
-                    className="size-3.5"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Reset Filter</span>
-                </Button>
+                  <X className="size-4" aria-hidden="true" />
+                </button>
               ) : null}
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:col-span-7">
+              <Select
+                value={sourceFilter}
+                onValueChange={(v) => setSourceFilter(v as SourceFilter)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Sumber" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="ALL">Semua Sumber</SelectItem>
+                  {SOURCE_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={ratingFilter}
+                onValueChange={(v) => setRatingFilter(v as RatingFilter)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Rating" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="ALL">Semua Rating</SelectItem>
+                  <SelectItem value="5">5 Bintang</SelectItem>
+                  <SelectItem value="4">4 Bintang</SelectItem>
+                  <SelectItem value="low">1–3 Bintang</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => setStatusFilter(v as StatusFilter)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="ALL">Semua Status</SelectItem>
+                  <SelectItem value="PUBLISHED">Dipublikasikan</SelectItem>
+                  <SelectItem value="HIDDEN">Disembunyikan</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={sortOption}
+                onValueChange={(v) => setSortOption(v as SortOption)}
+              >
+                <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-xs text-admin-fg">
+                  <SelectValue placeholder="Urutkan" />
+                </SelectTrigger>
+                <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                  <SelectItem value="newest">Terbaru</SelectItem>
+                  <SelectItem value="rating-desc">Rating Tertinggi</SelectItem>
+                  <SelectItem value="rating-asc">Rating Terendah</SelectItem>
+                  <SelectItem value="author-asc">Nama A–Z</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          {filteredTestimonials.length === 0 ? (
-            <div className="rounded-2xl border border-surface-border bg-surface px-6 py-14 text-center">
-              <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-surface-muted text-brand">
-                <Search
-                  className="size-5"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </div>
-              <h2 className="mt-4 text-[1rem] font-semibold text-copy-primary">
-                Tidak ada testimoni yang cocok dengan filter
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-copy-muted">
-                Coba ubah kata kunci pencarian atau atur ulang filter sumber,
-                rating, dan status publikasi.
-              </p>
-              <div className="mt-5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleResetFilters}
-                  className="h-10 rounded-xl border-surface-border bg-surface px-4 text-sm font-semibold text-copy-primary hover:bg-surface-muted"
-                >
-                  <RotateCcw
-                    className="size-4"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Reset Filter</span>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="overflow-hidden rounded-2xl border border-surface-border bg-surface">
-              <Table>
-                <TableHeader className="bg-surface-muted/70">
-                  <TableRow className="border-surface-border hover:bg-transparent">
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Pelanggan &amp; Sumber
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Rating
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Ulasan
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Status
-                    </TableHead>
-                    <TableHead className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-copy-muted">
-                      Aksi
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredTestimonials.map((item) => {
-                const toggling = pendingToggleId === item.id;
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <p role="status" aria-live="polite" className="text-admin-fg-muted tabular-nums">
+              Menampilkan {filteredItems.length} dari {testimonials.length} testimoni
+            </p>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-admin-copper-hover hover:bg-admin-subtle"
+              >
+                Reset Filter
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
-                return (
-                  <TableRow
-                    key={item.id}
-                    className="border-surface-border hover:bg-surface-muted/30"
-                  >
-                    <TableCell className="px-4 py-3.5">
-                      <div className="space-y-1">
-                        <p className="font-semibold text-copy-primary">
+      {/* Empty States */}
+      {testimonials.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-admin-border-strong bg-admin-surface px-6 py-16 text-center">
+          <MessageSquareQuote className="size-10 text-admin-fg-muted" strokeWidth={1.5} />
+          <h2 className="mt-4 font-display text-lg font-semibold text-admin-fg">
+            Belum ada testimoni
+          </h2>
+          <p className="mt-1 max-w-sm text-sm text-admin-fg-muted">
+            Tambahkan ulasan pelanggan pertama dari Shopee, WhatsApp, atau Google.
+          </p>
+          <Button
+            type="button"
+            onClick={openCreateDrawer}
+            className="mt-5 min-h-11 rounded-xl bg-admin-copper px-5 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>Tambah Testimoni</span>
+          </Button>
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-admin-border-strong bg-admin-surface px-6 py-14 text-center">
+          <p className="text-sm font-semibold text-admin-fg">
+            Tidak ada testimoni yang cocok dengan filter aktif
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={resetFilters}
+            className="mt-4 min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas px-4 text-sm text-admin-fg"
+          >
+            Reset Filter
+          </Button>
+        </div>
+      ) : (
+        <>
+          {/* Desktop Table (md+) */}
+          <div className="hidden overflow-hidden rounded-2xl border border-admin-border bg-admin-surface md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-admin-border bg-admin-subtle text-xs text-admin-fg-muted">
+                  <tr>
+                    <th scope="col" className="w-12 px-2 py-2 text-center">
+                      <label className="inline-flex size-11 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          checked={allFilteredSelected}
+                          onChange={toggleSelectAll}
+                          aria-label="Pilih semua testimoni yang tampil"
+                          className="size-4 accent-[#DF944D]"
+                        />
+                      </label>
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Pelanggan &amp; Sumber
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Rating
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Ulasan
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-semibold">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-semibold">
+                      Aksi
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-admin-border">
+                  {filteredItems.map((item) => {
+                    const checked = selectedSet.has(item.id);
+                    const rowBusy = busyRowId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        className={cn(
+                          "transition-colors hover:bg-admin-subtle/40",
+                          checked && "bg-admin-subtle/60",
+                        )}
+                      >
+                        <td className="px-2 py-2 text-center">
+                          <label className="inline-flex size-11 cursor-pointer items-center justify-center">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSelectRow(item.id)}
+                              aria-label={`Pilih testimoni ${item.authorName}`}
+                              className="size-4 accent-[#DF944D]"
+                            />
+                          </label>
+                        </td>
+                        <td className="px-3 py-3">
+                          <p className="font-semibold text-admin-fg">
+                            {item.authorName}
+                          </p>
+                          <span className="mt-0.5 inline-block rounded-md bg-admin-subtle px-2 py-0.5 text-[11px] text-admin-cream">
+                            {item.source}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-admin-warning">
+                            <Star className="size-3.5 fill-current" aria-hidden="true" />
+                            <span>{item.rating}/5</span>
+                          </div>
+                        </td>
+                        <td className="max-w-md px-3 py-3">
+                          <p className="line-clamp-2 text-xs leading-relaxed text-admin-fg-muted">
+                            {item.content}
+                          </p>
+                          {item.product ? (
+                            <p className="mt-1 text-[11px] text-admin-cream">
+                              Produk: {item.product.name}
+                            </p>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-3">
+                          <button
+                            type="button"
+                            disabled={rowBusy}
+                            onClick={() => void handleQuickToggle(item)}
+                            className={cn(
+                              "inline-flex min-h-11 items-center rounded-xl border px-3 text-xs font-semibold",
+                              item.isPublished
+                                ? "border-admin-success-border bg-admin-success-tint text-admin-success"
+                                : "border-admin-border-strong bg-admin-canvas text-admin-fg-muted",
+                            )}
+                          >
+                            {item.isPublished ? "Dipublikasikan" : "Disembunyikan"}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditDrawer(item)}
+                              aria-label={`Edit testimoni ${item.authorName}`}
+                              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-fg-muted hover:bg-admin-subtle hover:text-admin-fg"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(item)}
+                              aria-label={`Hapus testimoni ${item.authorName}`}
+                              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-danger hover:bg-admin-danger-tint"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Card List (< 768px) */}
+          <div className="space-y-3 md:hidden">
+            {filteredItems.map((item) => {
+              const checked = selectedSet.has(item.id);
+              const rowBusy = busyRowId === item.id;
+              return (
+                <article
+                  key={item.id}
+                  className={cn(
+                    "space-y-3 rounded-2xl border bg-admin-surface p-4",
+                    checked ? "border-admin-copper" : "border-admin-border",
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectRow(item.id)}
+                        aria-label={`Pilih testimoni ${item.authorName}`}
+                        className="size-4 accent-[#DF944D]"
+                      />
+                    </label>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-admin-fg">
                           {item.authorName}
                         </p>
-                        <span className="inline-flex rounded-md bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-copy-muted">
+                        <span className="rounded-md bg-admin-subtle px-2 py-0.5 text-[11px] text-admin-cream">
                           {item.source}
                         </span>
                       </div>
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="flex items-center gap-0.5"
-                          aria-label={`Rating ${item.rating} dari 5`}
-                        >
-                          {Array.from({ length: 5 }).map((_, starIndex) => (
-                            <Star
-                              key={starIndex}
-                              className={cn(
-                                "size-3.5",
-                                starIndex < item.rating
-                                  ? "fill-accent text-accent"
-                                  : "text-surface-border",
-                              )}
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          ))}
-                        </div>
-                        <span className="text-xs font-semibold text-copy-primary tabular-nums">
+                      <div className="mt-1 flex items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-admin-warning">
+                          <Star className="size-3.5 fill-current" aria-hidden="true" />
                           {item.rating}/5
                         </span>
-                      </div>
-                    </TableCell>
-
-                    <TableCell className="max-w-md px-4 py-3.5 whitespace-normal">
-                      <p className="line-clamp-2 text-sm text-copy-primary">
-                        {item.content}
-                      </p>
-                      {item.product ? (
-                        <span className="mt-1.5 inline-flex rounded-md bg-accent-dim px-2 py-0.5 text-[11px] font-semibold text-brand">
-                          {item.product.name}
-                        </span>
-                      ) : null}
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant="secondary"
+                        <span
                           className={cn(
-                            "rounded-lg px-2.5 py-0.5 text-xs font-semibold",
+                            "rounded-md px-2 py-0.5 text-[10px] font-semibold",
                             item.isPublished
-                              ? "bg-success/15 text-success"
-                              : "bg-surface-muted text-copy-muted",
+                              ? "bg-admin-success-tint text-admin-success"
+                              : "bg-admin-canvas text-admin-fg-muted",
                           )}
                         >
-                          {item.isPublished
-                            ? "Dipublikasikan"
-                            : "Disembunyikan"}
-                        </Badge>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          disabled={Boolean(pendingToggleId) || isRefreshing}
-                          onClick={() => handleQuickToggle(item)}
-                          className="rounded-lg border-surface-border bg-surface text-xs text-copy-primary hover:bg-surface-muted"
-                        >
-                          {toggling ? (
-                            <Loader2
-                              className="size-3 animate-spin"
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          ) : item.isPublished ? (
-                            "Sembunyikan"
-                          ) : (
-                            "Publikasikan"
-                          )}
-                        </Button>
+                          {item.isPublished ? "Tayang" : "Sembunyi"}
+                        </span>
                       </div>
-                    </TableCell>
-
-                    <TableCell className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openEditDialog(item)}
-                          className="rounded-lg border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
-                        >
-                          <Pencil
-                            className="size-3.5"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Edit</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setDeleteTarget(item)}
-                          className="rounded-lg"
-                        >
-                          <Trash2
-                            className="size-3.5"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          <span>Hapus</span>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-          )}
-        </div>
+                    </div>
+                  </div>
+                  <p className="line-clamp-3 text-xs leading-relaxed text-admin-fg-muted">
+                    &ldquo;{item.content}&rdquo;
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={rowBusy}
+                      onClick={() => void handleQuickToggle(item)}
+                      className="min-h-11 rounded-xl border border-admin-border-strong bg-admin-canvas px-2 text-xs font-medium text-admin-fg"
+                    >
+                      {item.isPublished ? "Sembunyi" : "Tayang"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditDrawer(item)}
+                      className="min-h-11 rounded-xl bg-admin-subtle px-2 text-xs font-semibold text-admin-fg"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      className="min-h-11 rounded-xl border border-admin-danger/45 bg-admin-danger-tint px-2 text-xs font-semibold text-admin-danger"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      {/* Create / Edit Testimonial Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl border border-surface-border bg-base p-0 sm:max-w-xl">
-          <form onSubmit={handleSubmit} noValidate>
-            <DialogHeader className="border-b border-surface-border bg-surface px-6 py-5">
-              <DialogTitle className="text-lg font-bold text-copy-primary">
-                {form.id ? "Edit Testimoni" : "Tambah Testimoni Baru"}
-              </DialogTitle>
-              <DialogDescription className="text-sm text-copy-muted">
-                Masukkan ulasan pelanggan yang telah terverifikasi beserta
-                sumber, rating bintang, dan produk terkait (opsional).
-              </DialogDescription>
-            </DialogHeader>
+      {/* Floating Bulk Action Bar */}
+      {selectedIds.length > 0 ? (
+        <div
+          role="region"
+          aria-label="Aksi massal testimoni terpilih"
+          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 flex-wrap items-center justify-between gap-2 rounded-2xl border border-admin-border-strong bg-admin-subtle px-4 py-3 shadow-2xl"
+        >
+          <p role="status" aria-live="polite" className="text-sm font-semibold text-admin-fg tabular-nums">
+            {selectedIds.length} testimoni dipilih
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkLevel1Action("publish")}
+              className="min-h-11 rounded-xl border border-admin-border-subtle bg-admin-canvas px-3 text-xs font-semibold text-admin-fg"
+            >
+              Publikasikan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkLevel1Action("hide")}
+              className="min-h-11 rounded-xl border border-admin-border-subtle bg-admin-canvas px-3 text-xs font-semibold text-admin-fg"
+            >
+              Sembunyikan
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setBulkDeleteOpen(true)}
+              className="min-h-11 rounded-xl bg-admin-danger-solid px-3 text-xs font-semibold text-admin-fg hover:bg-admin-danger-solid-hover"
+            >
+              Hapus Terpilih
+            </Button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              aria-label="Batalkan pilihan testimoni"
+              className="inline-flex size-11 items-center justify-center rounded-xl text-admin-fg-muted hover:bg-admin-canvas"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
-            <div className="space-y-4 p-6">
-              {formError ? (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-danger/25 bg-danger/10 px-4 py-3 text-sm text-danger"
-                >
-                  <AlertCircle
-                    className="mt-0.5 size-4 shrink-0"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
+      {/* Slide-Over Drawer + Live Preview */}
+      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <SheetContent
+          side="right"
+          className="admin-console-dark flex w-full flex-col gap-0 border-l border-admin-border-strong bg-admin-surface p-0 text-admin-fg sm:max-w-3xl"
+        >
+          <SheetHeader className="shrink-0 border-b border-admin-border px-5 py-4 pr-14 text-left">
+            <SheetTitle className="font-display text-xl font-semibold text-admin-fg">
+              {editingItem ? "Edit Testimoni" : "Tambah Testimoni Baru"}
+            </SheetTitle>
+            <SheetDescription className="text-xs text-admin-fg-muted">
+              Kelola ulasan pelanggan pilihan untuk etalase Kopi Rakyat.
+            </SheetDescription>
+          </SheetHeader>
+
+          <form
+            onSubmit={handleSubmit}
+            className="flex min-h-0 flex-1 flex-col"
+            noValidate
+          >
+            <div className="grid min-h-0 flex-1 md:grid-cols-12">
+              <div className="space-y-4 overflow-y-auto p-5 md:col-span-7">
+                {formError ? (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-admin-danger/45 bg-admin-danger-tint px-3.5 py-2.5 text-xs text-admin-danger"
+                  >
+                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <span>{formError}</span>
+                  </div>
+                ) : null}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="rev-author">Nama Pelanggan *</Label>
+                  <Input
+                    id="rev-author"
+                    value={form.authorName}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, authorName: e.target.value }))
+                    }
+                    placeholder="Raka P. — Surabaya"
+                    className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
                   />
-                  <span>{formError}</span>
+                  {fieldErrors.authorName ? (
+                    <p className="text-xs text-admin-danger">
+                      {fieldErrors.authorName[0]}
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
 
-              <div className="space-y-4 rounded-2xl border border-surface-border bg-surface p-5">
-                {/* Author & Source */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-author`}>
-                      Nama Pelanggan
-                    </Label>
-                    <Input
-                      id={`${formIdPrefix}-author`}
-                      value={form.authorName}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          authorName: e.target.value,
-                        }))
-                      }
-                      placeholder="Raka P. — Surabaya"
-                      disabled={isSaving}
-                      aria-invalid={Boolean(firstError("authorName"))}
-                      className="h-10 border-surface-border bg-surface"
-                    />
-                    {firstError("authorName") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("authorName")}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${formIdPrefix}-source`}>
-                      Sumber Ulasan
-                    </Label>
+                    <Label>Sumber *</Label>
                     <Select
                       value={form.source}
-                      onValueChange={(value) =>
+                      onValueChange={(v) =>
                         setForm((prev) => ({
                           ...prev,
-                          source: value as TestimonialSource,
+                          source: v as TestimonialSource,
                         }))
                       }
-                      disabled={isSaving}
                     >
-                      <SelectTrigger
-                        id={`${formIdPrefix}-source`}
-                        className="h-10 w-full border-surface-border bg-surface"
-                      >
-                        <SelectValue placeholder="Pilih sumber ulasan" />
+                      <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg">
+                        <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
-                        {TESTIMONIAL_SOURCES.map((source) => (
-                          <SelectItem key={source} value={source}>
-                            {source}
+                      <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                        {SOURCE_OPTIONS.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    {firstError("source") ? (
-                      <p className="text-xs font-medium text-danger">
-                        {firstError("source")}
-                      </p>
-                    ) : null}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Produk Terkait (Opsional)</Label>
+                    <Select
+                      value={form.productId || "NONE"}
+                      onValueChange={(v) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          productId: v === "NONE" ? "" : v,
+                        }))
+                      }
+                    >
+                      <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
+                        <SelectItem value="NONE">
+                          Tidak terkait produk tertentu
+                        </SelectItem>
+                        {productOptions.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
 
-                {/* Interactive 1-5 Star Rating Selector */}
+                {/* Accessible Rating Radiogroup */}
                 <div className="space-y-1.5">
-                  <Label id={`${formIdPrefix}-rating-label`}>
-                    Rating Pelanggan
-                  </Label>
-                  <div className="flex items-center gap-3">
-                    <div
-                      role="radiogroup"
-                      aria-labelledby={`${formIdPrefix}-rating-label`}
-                      className="inline-flex items-center gap-1 rounded-xl border border-surface-border bg-base/70 px-3 py-2"
-                    >
-                      {[1, 2, 3, 4, 5].map((starValue) => {
-                        const checked = form.rating === starValue;
-                        const active = starValue <= form.rating;
-
-                        return (
-                          <button
-                            key={starValue}
-                            ref={(el) => {
-                              ratingRefs.current[starValue - 1] = el;
-                            }}
-                            type="button"
-                            role="radio"
-                            aria-checked={checked}
-                            aria-label={`${starValue} dari 5 bintang`}
-                            tabIndex={checked ? 0 : -1}
-                            disabled={isSaving}
-                            onClick={() =>
-                              setForm((prev) => ({
-                                ...prev,
-                                rating: starValue,
-                              }))
-                            }
-                            onKeyDown={(event) =>
-                              handleRatingKeyDown(event, starValue)
-                            }
-                            className="rounded-lg p-1 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                          >
-                            <Star
-                              className={cn(
-                                "size-6 transition-colors",
-                                active
-                                  ? "fill-accent text-accent"
-                                  : "text-surface-border",
-                              )}
-                              strokeWidth={1.75}
-                              aria-hidden="true"
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <span className="text-sm font-bold text-copy-primary tabular-nums">
+                  <Label id="rev-rating-label">Rating *</Label>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="rev-rating-label"
+                    onKeyDown={handleRatingKeyDown}
+                    className="flex items-center gap-1"
+                  >
+                    {[1, 2, 3, 4, 5].map((value) => {
+                      const active = value <= form.rating;
+                      const selected = value === form.rating;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          aria-label={`${value} bintang`}
+                          tabIndex={selected ? 0 : -1}
+                          onClick={() => setForm((prev) => ({ ...prev, rating: value }))}
+                          className="flex size-11 items-center justify-center rounded-xl border border-admin-border bg-admin-canvas text-admin-warning transition-colors hover:bg-admin-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+                        >
+                          <Star
+                            className={cn(
+                              "size-5",
+                              active ? "fill-current" : "text-admin-fg-muted/40",
+                            )}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })}
+                    <span className="ml-2 font-mono text-xs tabular-nums text-admin-cream">
                       {form.rating} / 5
                     </span>
                   </div>
-                  {firstError("rating") ? (
-                    <p className="text-xs font-medium text-danger">
-                      {firstError("rating")}
-                    </p>
-                  ) : null}
                 </div>
 
-                {/* Optional Linked Product */}
                 <div className="space-y-1.5">
-                  <Label htmlFor={`${formIdPrefix}-product`}>
-                    Produk Terkait (Opsional)
-                  </Label>
-                  <Select
-                    value={form.productId}
-                    onValueChange={(value) =>
-                      setForm((prev) => ({ ...prev, productId: value }))
-                    }
-                    disabled={isSaving}
-                  >
-                    <SelectTrigger
-                      id={`${formIdPrefix}-product`}
-                      className="h-10 w-full border-surface-border bg-surface"
-                    >
-                      <SelectValue placeholder="Tidak terkait produk tertentu" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_PRODUCT_SENTINEL}>
-                        Tidak terkait produk tertentu
-                      </SelectItem>
-                      {productOptions.map((option) => (
-                        <SelectItem key={option.id} value={option.id}>
-                          {option.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {firstError("productId") ? (
-                    <p className="text-xs font-medium text-danger">
-                      {firstError("productId")}
-                    </p>
-                  ) : null}
-                </div>
-
-                {/* Review Content with Character Counter */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor={`${formIdPrefix}-content`}>
-                      Isi Testimoni
-                    </Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="rev-content">Isi Ulasan *</Label>
                     <span
+                      aria-live={form.content.length >= 560 ? "polite" : "off"}
                       className={cn(
-                        "text-xs tabular-nums",
-                        isContentOverLimit
-                          ? "font-semibold text-danger"
-                          : "text-copy-muted",
+                        "font-mono text-[11px] tabular-nums",
+                        form.content.length > 600
+                          ? "text-admin-danger"
+                          : "text-admin-fg-muted",
                       )}
                     >
-                      {contentLength} / {MAX_CONTENT_LENGTH} karakter
+                      {form.content.length} / 600 karakter
                     </span>
                   </div>
                   <Textarea
-                    id={`${formIdPrefix}-content`}
-                    rows={4}
+                    id="rev-content"
+                    rows={5}
+                    maxLength={600}
                     value={form.content}
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, content: e.target.value }))
                     }
-                    placeholder="Tulis kutipan ulasan pelanggan (minimal 10 karakter)..."
-                    disabled={isSaving}
-                    aria-invalid={Boolean(
-                      firstError("content") || isContentOverLimit,
-                    )}
-                    className="border-surface-border bg-surface"
+                    placeholder="Tulis kutipan ulasan pelanggan..."
+                    className="rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg"
                   />
-                  {firstError("content") ? (
-                    <p className="text-xs font-medium text-danger">
-                      {firstError("content")}
+                  {fieldErrors.content ? (
+                    <p className="text-xs text-admin-danger">
+                      {fieldErrors.content[0]}
                     </p>
                   ) : null}
                 </div>
 
-                {/* Publish Toggle */}
-                <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-surface-border bg-surface-muted/50 px-3.5 py-2 text-sm text-copy-primary">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-admin-border-strong bg-admin-canvas px-3.5 text-sm">
                   <input
                     type="checkbox"
                     checked={form.isPublished}
@@ -1020,23 +1178,45 @@ export function ReviewManager({
                         isPublished: e.target.checked,
                       }))
                     }
-                    disabled={isSaving}
-                    className="size-4 accent-brand"
+                    className="size-4 accent-[#DF944D]"
                   />
-                  <span className="font-medium">
-                    Publikasikan langsung di halaman etalase
-                  </span>
+                  <span>Publikasikan di etalase</span>
                 </label>
+
+                <div className="border-t border-admin-border pt-4 md:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setMobilePreviewOpen((prev) => !prev)}
+                    className="flex min-h-11 w-full items-center justify-between rounded-xl border border-admin-border-strong bg-admin-canvas px-4 text-xs font-semibold text-admin-fg"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Eye className="size-4" aria-hidden="true" />
+                      Lihat Pratinjau Kartu
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        "size-4 transition-transform",
+                        mobilePreviewOpen && "rotate-180",
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {mobilePreviewOpen ? <div className="mt-4">{LivePreviewCard}</div> : null}
+                </div>
               </div>
+
+              <aside className="hidden overflow-y-auto border-l border-admin-border bg-admin-canvas p-5 md:col-span-5 md:block">
+                {LivePreviewCard}
+              </aside>
             </div>
 
-            <DialogFooter className="mx-0 mb-0 rounded-b-3xl border-t border-surface-border bg-surface px-6 py-4">
+            <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-admin-border bg-admin-surface px-5 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 disabled={isSaving}
-                onClick={() => setDialogOpen(false)}
-                className="h-10 rounded-xl border-surface-border bg-surface px-4 text-copy-primary hover:bg-surface-muted"
+                onClick={() => setDrawerOpen(false)}
+                className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas px-4 text-sm text-admin-fg"
               >
                 Batal
               </Button>
@@ -1044,79 +1224,82 @@ export function ReviewManager({
                 type="submit"
                 disabled={isSaving}
                 aria-busy={isSaving}
-                className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
+                className="min-h-11 rounded-xl bg-admin-copper px-5 text-sm font-semibold text-admin-copper-fg hover:bg-admin-copper-hover"
               >
                 {isSaving ? (
                   <>
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                     <span>Menyimpan...</span>
                   </>
-                ) : form.id ? (
-                  "Simpan Perubahan"
                 ) : (
                   "Simpan Testimoni"
                 )}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Delete Confirmation AlertDialog */}
-      <AlertDialog
+      {/* Level 1 Confirm: Export */}
+      <AdminConfirmDialog
+        open={Boolean(pendingExportFormat)}
+        onOpenChange={(open) => !open && setPendingExportFormat(null)}
+        title={`Ekspor Data Testimoni (${pendingExportFormat?.toUpperCase() ?? ""})?`}
+        description="File akan mengunduh daftar testimoni sesuai filter dan urutan saat ini."
+        confirmLabel="Unduh Ekspor"
+        isPending={isExporting}
+        onConfirm={handleConfirmExport}
+      />
+
+      {/* Level 1 Confirm: Single Delete */}
+      <AdminConfirmDialog
         open={Boolean(deleteTarget)}
-        onOpenChange={(open) => {
-          if (!open && !isDeleting) {
-            setDeleteTarget(null);
-          }
-        }}
-      >
-        <AlertDialogContent className="rounded-3xl border border-surface-border bg-surface sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-[1rem] font-bold text-copy-primary">
-              Hapus Testimoni?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-sm text-copy-muted">
-              Hapus testimoni dari &ldquo;{deleteTarget?.authorName}&rdquo;?
-              Tindakan ini tidak dapat dibatalkan.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="bg-surface-muted/50">
-            <AlertDialogCancel
-              disabled={isDeleting}
-              className="rounded-xl border-surface-border bg-surface text-copy-primary hover:bg-surface-muted"
-            >
-              Batal
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isDeleting}
-              onClick={(event) => {
-                event.preventDefault();
-                void handleConfirmDelete();
-              }}
-              className="rounded-xl bg-danger text-brand-foreground hover:bg-danger/90"
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2
-                    className="size-4 animate-spin"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>Menghapus...</span>
-                </>
-              ) : (
-                "Ya, Hapus Testimoni"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Hapus Testimoni?"
+        description={
+          <>
+            Testimoni dari{" "}
+            <strong className="text-admin-fg">{deleteTarget?.authorName}</strong>{" "}
+            akan dihapus permanen.
+          </>
+        }
+        confirmLabel="Hapus Testimoni"
+        destructive
+        isPending={isDeletingSingle}
+        onConfirm={handleConfirmDeleteSingle}
+      />
+
+      {/* Level 1 Confirm: Bulk Toggle */}
+      <AdminConfirmDialog
+        open={Boolean(bulkLevel1Action)}
+        onOpenChange={(open) => !open && setBulkLevel1Action(null)}
+        title={
+          bulkLevel1Action === "publish"
+            ? `Publikasikan ${selectedIds.length} testimoni?`
+            : `Sembunyikan ${selectedIds.length} testimoni?`
+        }
+        description={
+          bulkLevel1Action === "publish"
+            ? "Testimoni terpilih akan ditampilkan di etalase publik."
+            : "Testimoni terpilih akan disembunyikan dari etalase publik."
+        }
+        confirmLabel={bulkLevel1Action === "publish" ? "Publikasikan" : "Sembunyikan"}
+        isPending={isBulkRunning}
+        onConfirm={handleBulkLevel1Confirm}
+      />
+
+      {/* Level 2 Confirm: Bulk Delete (HAPUS) */}
+      <AdminDestructiveConfirmDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Hapus Permanen ${selectedIds.length} Testimoni?`}
+        warningText="Tindakan ini permanen dan menghapus seluruh testimoni terpilih dari database."
+        itemLabels={selectedItems.map((t) => `${t.authorName} (${t.rating}★)`)}
+        totalCount={selectedIds.length}
+        confirmLabel={`Hapus ${selectedIds.length} Testimoni`}
+        isPending={isBulkRunning}
+        onConfirm={handleBulkDeleteConfirm}
+      />
     </div>
   );
 }

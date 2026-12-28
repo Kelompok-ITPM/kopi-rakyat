@@ -36,6 +36,9 @@
   --color-ambient-molasses: #9A5A33;
   --color-ambient-honey: #D9A43A;
 
+  /* Storefront Thin Announcement Bar dynamic offset */
+  --kr-announcement-h: 0px;
+
   /* Fluid Display Typography Scale */
   --text-display-hero: clamp(2.25rem, 1.45rem + 3.2vw, 4.25rem);
   --text-display-chapter: clamp(1.875rem, 1.3rem + 2.2vw, 3.25rem);
@@ -95,6 +98,34 @@
   --color-ambient-citrus: #E07A1F;
   --color-ambient-molasses: #9A5A33;
   --color-ambient-honey: #D9A43A;
+
+  /* Admin Console Dark Espresso Tokens (scoped strictly via .admin-console-dark) */
+  --color-admin-canvas: #1C1613;
+  --color-admin-surface: #261F1B;
+  --color-admin-subtle: #302722;
+  --color-admin-border: #3B302A;
+  --color-admin-border-strong: #78685C;
+  --color-admin-border-subtle: #857467;
+  --color-admin-fg: #FAF7F2;
+  --color-admin-fg-muted: #C4B7AA;
+  --color-admin-placeholder: #A49689;
+  --color-admin-copper: #DF944D;
+  --color-admin-copper-hover: #E59B56;
+  --color-admin-copper-fg: #1C1613;
+  --color-admin-cream: #F6E6D4;
+  --color-admin-success: #64D194;
+  --color-admin-success-tint: #1C3226;
+  --color-admin-success-border: #3F8B62;
+  --color-admin-warning: #E8A85E;
+  --color-admin-warning-tint: #35261A;
+  --color-admin-warning-border: #9E6E3B;
+  --color-admin-danger: #F58980;
+  --color-admin-danger-tint: #3A1F1D;
+  --color-admin-danger-solid: #B93730;
+  --color-admin-danger-solid-hover: #9F2D27;
+  --color-admin-info: #82BCEB;
+  --color-admin-info-tint: #1B2936;
+  --color-admin-plum: #D6A8E8;
 
   /* shadcn/ui Semantic Aliases */
   --color-background: var(--background);
@@ -177,6 +208,65 @@
     background-color: var(--color-accent-dim);
     color: var(--color-copy-primary);
   }
+}
+
+.admin-console-dark {
+  --color-admin-canvas: #1C1613;
+  --color-admin-surface: #261F1B;
+  --color-admin-subtle: #302722;
+  --color-admin-border: #3B302A;
+  --color-admin-border-strong: #78685C;
+  --color-admin-border-subtle: #857467;
+  --color-admin-fg: #FAF7F2;
+  --color-admin-fg-muted: #C4B7AA;
+  --color-admin-placeholder: #A49689;
+  --color-admin-copper: #DF944D;
+  --color-admin-copper-hover: #E59B56;
+  --color-admin-copper-fg: #1C1613;
+  --color-admin-cream: #F6E6D4;
+  --color-admin-success: #64D194;
+  --color-admin-success-tint: #1C3226;
+  --color-admin-success-border: #3F8B62;
+  --color-admin-warning: #E8A85E;
+  --color-admin-warning-tint: #35261A;
+  --color-admin-warning-border: #9E6E3B;
+  --color-admin-danger: #F58980;
+  --color-admin-danger-tint: #3A1F1D;
+  --color-admin-danger-solid: #B93730;
+  --color-admin-danger-solid-hover: #9F2D27;
+  --color-admin-info: #82BCEB;
+  --color-admin-info-tint: #1B2936;
+  --color-admin-plum: #D6A8E8;
+
+  /* Remap shadcn/ui semantic variables strictly within /admin subtree & portals */
+  --background: #1C1613;
+  --foreground: #FAF7F2;
+  --card: #261F1B;
+  --card-foreground: #FAF7F2;
+  --popover: #261F1B;
+  --popover-foreground: #FAF7F2;
+  --primary: #DF944D;
+  --primary-foreground: #1C1613;
+  --secondary: #302722;
+  --secondary-foreground: #FAF7F2;
+  --muted: #302722;
+  --muted-foreground: #C4B7AA;
+  --accent: #302722;
+  --accent-foreground: #F6E6D4;
+  --destructive: #B93730;
+  --destructive-foreground: #FAF7F2;
+  --border: #3B302A;
+  --input: #78685C;
+  --ring: #DF944D;
+
+  color-scheme: dark;
+  caret-color: #DF944D;
+  scrollbar-color: #54463D #1C1613;
+}
+
+.admin-console-dark ::selection {
+  background-color: color-mix(in oklab, #DF944D 32%, transparent);
+  color: #FAF7F2;
 }
 
 .no-scrollbar {

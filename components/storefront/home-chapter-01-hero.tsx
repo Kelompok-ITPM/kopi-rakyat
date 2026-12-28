@@ -201,7 +201,7 @@ export function HomeChapter01Hero({
             ? { y: contentY, opacity: contentOpacity }
             : undefined
         }
-        className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-20 text-center sm:px-6 sm:pt-24 lg:pt-[84px]"
+        className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center px-4 pt-[calc(5rem+var(--kr-announcement-h,0px))] text-center sm:px-6 sm:pt-[calc(6rem+var(--kr-announcement-h,0px))] lg:pt-[calc(84px+var(--kr-announcement-h,0px))]"
       >
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-dim sm:text-xs">
           {copy.eyebrow}

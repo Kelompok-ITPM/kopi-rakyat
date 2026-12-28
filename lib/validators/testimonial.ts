@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { TestimonialSource } from "@/generated/prisma/enums";
+import {
+  destructiveConfirmationSchema,
+  MAX_BULK_BATCH_SIZE,
+} from "@/lib/validators/product";
 
 export const testimonialPayloadSchema = z.object({
   authorName: z
@@ -36,8 +40,30 @@ export const toggleTestimonialPublishSchema = z.object({
   isPublished: z.boolean(),
 });
 
+const testimonialBulkIdsSchema = z
+  .array(z.string().trim().min(1, "ID testimoni tidak valid.").max(64))
+  .min(1, "Pilih minimal satu testimoni.")
+  .max(
+    MAX_BULK_BATCH_SIZE,
+    `Maksimal ${MAX_BULK_BATCH_SIZE} testimoni per aksi massal.`,
+  )
+  .refine(
+    (items) => new Set(items).size === items.length,
+    "Daftar ID testimoni tidak boleh mengandung duplikat.",
+  );
+
 export const deleteTestimonialSchema = z.object({
   id: z.string().trim().min(1, "ID testimoni wajib diisi."),
+});
+
+export const bulkToggleTestimonialsSchema = z.object({
+  ids: testimonialBulkIdsSchema,
+  isPublished: z.boolean(),
+});
+
+export const bulkDeleteTestimonialsSchema = z.object({
+  ids: testimonialBulkIdsSchema,
+  confirmationText: destructiveConfirmationSchema,
 });
 
 export type TestimonialFormInput = z.input<typeof testimonialPayloadSchema>;
@@ -49,3 +75,9 @@ export type ToggleTestimonialPublishInput = z.infer<
   typeof toggleTestimonialPublishSchema
 >;
 export type DeleteTestimonialInput = z.infer<typeof deleteTestimonialSchema>;
+export type BulkToggleTestimonialsInput = z.infer<
+  typeof bulkToggleTestimonialsSchema
+>;
+export type BulkDeleteTestimonialsInput = z.infer<
+  typeof bulkDeleteTestimonialsSchema
+>;

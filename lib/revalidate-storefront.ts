@@ -6,7 +6,7 @@ export const INTERNAL_REVALIDATE_HEADER = "x-internal-revalidate-secret";
 
 const REVALIDATE_SECRET_CONTEXT = "kopi-rakyat:internal-revalidate:v1";
 const MIN_SECRET_LENGTH = 32;
-const MAX_REVALIDATE_ITEMS = 10;
+export const MAX_REVALIDATE_ITEMS = 50;
 const REVALIDATE_TIMEOUT_MS = 3000;
 const DEFAULT_STOREFRONT_INTERNAL_ORIGIN = "http://127.0.0.1:3000";
 
@@ -32,6 +32,11 @@ export const internalRevalidatePayloadSchema = z.discriminatedUnion("scope", [
         .array(z.string().regex(PRODUCT_ID_REVALIDATE_REGEX))
         .max(MAX_REVALIDATE_ITEMS)
         .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      scope: z.literal("store-settings"),
     })
     .strict(),
 ]);
@@ -171,16 +176,18 @@ export async function notifyStorefrontRevalidate(
             ? { scope: "products", slugs }
             : { scope: "products" };
         })()
-      : (() => {
-          const productIds = sanitizeRevalidateItems(
-            payload.productIds,
-            PRODUCT_ID_REVALIDATE_REGEX,
-            64,
-          );
-          return productIds.length > 0
-            ? { scope: "testimonials", productIds }
-            : { scope: "testimonials" };
-        })();
+      : payload.scope === "testimonials"
+        ? (() => {
+            const productIds = sanitizeRevalidateItems(
+              payload.productIds,
+              PRODUCT_ID_REVALIDATE_REGEX,
+              64,
+            );
+            return productIds.length > 0
+              ? { scope: "testimonials", productIds }
+              : { scope: "testimonials" };
+          })()
+        : { scope: "store-settings" };
 
   const secret = resolveInternalRevalidateSecret();
   if (!secret) {

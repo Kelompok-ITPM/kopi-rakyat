@@ -83,7 +83,7 @@ export async function POST(request: Request): Promise<Response> {
       revalidatePath(`/id/produk/${slug}`);
       revalidatePath(`/en/produk/${slug}`);
     }
-  } else {
+  } else if (parsed.data.scope === "testimonials") {
     revalidateTag("testimonials", { expire: 0 });
     revalidatePath("/id");
     revalidatePath("/en");
@@ -93,6 +93,29 @@ export async function POST(request: Request): Promise<Response> {
     const uniqueProductIds = new Set(parsed.data.productIds ?? []);
     for (const productId of uniqueProductIds) {
       revalidateTag(`product-testimonials:${productId}`, { expire: 0 });
+    }
+  } else {
+    revalidateTag("store-settings", { expire: 0 });
+    revalidatePath("/id", "layout");
+    revalidatePath("/en", "layout");
+
+    for (const path of [
+      "/id",
+      "/en",
+      "/id/katalog",
+      "/en/katalog",
+      "/id/about-us",
+      "/en/about-us",
+      "/id/review",
+      "/en/review",
+      "/id/policy",
+      "/en/policy",
+      "/id/policy/refund",
+      "/en/policy/refund",
+      "/id/policy/shipping",
+      "/en/policy/shipping",
+    ]) {
+      revalidatePath(path);
     }
   }
 

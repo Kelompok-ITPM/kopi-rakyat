@@ -160,6 +160,8 @@ function normalizePathnameForGuard(
 }
 
 const INTERNAL_REVALIDATE_PATH = "/api/internal/revalidate";
+const ADMIN_EXPORT_PATH = "/api/admin/export";
+const EVENTS_CLICK_PATH = "/api/events/click";
 
 function isAdminPath(normalizedPath: string): boolean {
   return normalizedPath === "/admin" || normalizedPath.startsWith("/admin/");
@@ -175,6 +177,20 @@ function isInternalApiPath(normalizedPath: string): boolean {
   return (
     normalizedPath === "/api/internal" ||
     normalizedPath.startsWith("/api/internal/")
+  );
+}
+
+function isAdminApiPath(normalizedPath: string): boolean {
+  return (
+    normalizedPath === "/api/admin" ||
+    normalizedPath.startsWith("/api/admin/")
+  );
+}
+
+function isEventsApiPath(normalizedPath: string): boolean {
+  return (
+    normalizedPath === "/api/events" ||
+    normalizedPath.startsWith("/api/events/")
   );
 }
 
@@ -244,7 +260,15 @@ export function proxy(request: NextRequest) {
       return applyAuthApiSecurityHeaders(NextResponse.next(), request);
     }
 
-    if (isInternalApiPath(norm)) {
+    if (norm === ADMIN_EXPORT_PATH && pathname === ADMIN_EXPORT_PATH) {
+      return applyAuthApiSecurityHeaders(NextResponse.next(), request);
+    }
+
+    if (
+      isAdminApiPath(norm) ||
+      isEventsApiPath(norm) ||
+      isInternalApiPath(norm)
+    ) {
       return stealthApiNotFoundResponse(request);
     }
 
@@ -287,7 +311,15 @@ export function proxy(request: NextRequest) {
     return applyAuthApiSecurityHeaders(NextResponse.next(), request);
   }
 
-  if (isInternalApiPath(norm)) {
+  if (norm === EVENTS_CLICK_PATH && pathname === EVENTS_CLICK_PATH) {
+    return applyAuthApiSecurityHeaders(NextResponse.next(), request);
+  }
+
+  if (
+    isInternalApiPath(norm) ||
+    isEventsApiPath(norm) ||
+    isAdminApiPath(norm)
+  ) {
     return stealthApiNotFoundResponse(request);
   }
 

@@ -195,8 +195,65 @@ export const toggleProductStatusSchema = z.object({
   value: z.boolean(),
 });
 
+export const MAX_BULK_BATCH_SIZE = 50;
+export const DESTRUCTIVE_CONFIRMATION_WORD = "HAPUS";
+
+export const destructiveConfirmationSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val === DESTRUCTIVE_CONFIRMATION_WORD,
+    "Ketik HAPUS dengan huruf kapital untuk mengonfirmasi penghapusan permanen.",
+  );
+
+const bulkIdsSchema = z
+  .array(z.string().trim().min(1, "ID tidak valid.").max(64))
+  .min(1, "Pilih minimal satu item.")
+  .max(
+    MAX_BULK_BATCH_SIZE,
+    `Maksimal ${MAX_BULK_BATCH_SIZE} item per aksi massal.`,
+  )
+  .refine(
+    (items) => new Set(items).size === items.length,
+    "Daftar ID tidak boleh mengandung duplikat.",
+  );
+
 export const deleteProductSchema = z.object({
   id: z.string().trim().min(1, "ID produk wajib diisi."),
+});
+
+export const bulkToggleProductsSchema = z.object({
+  ids: bulkIdsSchema,
+  field: z.enum(["isActive", "isFeatured"]),
+  value: z.boolean(),
+});
+
+export const bulkDeleteProductsSchema = z.object({
+  ids: bulkIdsSchema,
+  confirmationText: destructiveConfirmationSchema,
+});
+
+export const duplicateProductSchema = z.object({
+  id: z.string().trim().min(1, "ID produk wajib diisi.").max(64),
+});
+
+export const reorderProductImagesSchema = z.object({
+  productId: z.string().trim().min(1, "ID produk wajib diisi.").max(64),
+  orderedImageIds: z
+    .array(z.string().trim().min(1, "ID gambar tidak valid.").max(64))
+    .min(1, "Minimal satu gambar wajib disertakan.")
+    .max(20, "Maksimal 20 gambar per produk.")
+    .refine(
+      (items) => new Set(items).size === items.length,
+      "Urutan ID gambar tidak boleh mengandung duplikat.",
+    ),
+  primaryImageId: z
+    .string()
+    .trim()
+    .max(64)
+    .optional()
+    .nullable()
+    .transform((val) => (val && val.length > 0 ? val : null)),
 });
 
 export type ProductFormInput = z.input<typeof productPayloadSchema>;
@@ -206,3 +263,9 @@ export type ToggleProductStatusInput = z.infer<
   typeof toggleProductStatusSchema
 >;
 export type DeleteProductInput = z.infer<typeof deleteProductSchema>;
+export type BulkToggleProductsInput = z.infer<typeof bulkToggleProductsSchema>;
+export type BulkDeleteProductsInput = z.infer<typeof bulkDeleteProductsSchema>;
+export type DuplicateProductInput = z.infer<typeof duplicateProductSchema>;
+export type ReorderProductImagesInput = z.input<
+  typeof reorderProductImagesSchema
+>;

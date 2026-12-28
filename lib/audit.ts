@@ -35,17 +35,49 @@ export type AdminAuditAction =
   | "SECURITY_RATE_LIMIT_EXCEEDED"
   | "SECURITY_INVALID_UPLOAD_BLOCKED"
   | "SECURITY_INVALID_PUBLIC_ID_BLOCKED"
+  | "SECURITY_DESTRUCTIVE_CONFIRMATION_FAILED"
+  | "SECURITY_INVALID_SETTINGS_URL_BLOCKED"
   | "PRODUCT_CREATED"
   | "PRODUCT_UPDATED"
   | "PRODUCT_STATUS_TOGGLED"
   | "PRODUCT_DELETED"
+  | "PRODUCT_BULK_TOGGLED"
+  | "PRODUCT_BULK_DELETED"
+  | "PRODUCT_DUPLICATED"
+  | "PRODUCT_IMAGES_REORDERED"
   | "TESTIMONIAL_CREATED"
   | "TESTIMONIAL_UPDATED"
   | "TESTIMONIAL_PUBLISH_TOGGLED"
   | "TESTIMONIAL_DELETED"
+  | "TESTIMONIAL_BULK_TOGGLED"
+  | "TESTIMONIAL_BULK_DELETED"
+  | "SETTINGS_PROFILE_UPDATED"
+  | "SETTINGS_ANNOUNCEMENT_UPDATED"
+  | "EXPORT_PRODUCTS"
+  | "EXPORT_TESTIMONIALS"
+  | "EXPORT_AUDIT_LOGS"
   | "MEDIA_UPLOADED"
   | "MEDIA_EXTERNAL_URL_VALIDATED"
-  | "MEDIA_DELETED";
+  | "MEDIA_DELETED"
+  | "MEDIA_ORPHAN_SCAN_COMPLETED"
+  | "MEDIA_ORPHAN_CLEANUP";
+
+export interface CappedIdsMetadata {
+  count: number;
+  sampleIds: string[];
+  truncated: boolean;
+}
+
+export function buildCappedIdsMetadata(
+  ids: readonly string[],
+  maxSample = MAX_METADATA_ARRAY_LENGTH,
+): CappedIdsMetadata {
+  return {
+    count: ids.length,
+    sampleIds: ids.slice(0, maxSample),
+    truncated: ids.length > maxSample,
+  };
+}
 
 export interface RequestAuditContext {
   ipAddress: string | null;
@@ -181,7 +213,7 @@ function sanitizeAuditValue(
 }
 
 export function sanitizeAuditMetadata(
-  metadata: Record<string, unknown> | null | undefined,
+  metadata: Record<string, unknown> | Prisma.JsonValue | null | undefined,
 ): Prisma.InputJsonValue | undefined {
   if (!metadata || typeof metadata !== "object") {
     return undefined;

@@ -3,16 +3,25 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { AuditCategory, AuditStatus, Prisma } from "@/generated/prisma/client";
-import { extractRequestContext, writeAdminAuditLog } from "@/lib/audit";
+import {
+  buildCappedIdsMetadata,
+  extractRequestContext,
+  writeAdminAuditLog,
+} from "@/lib/audit";
 import { requireAdminAction } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { consumeAdminRateLimit } from "@/lib/rate-limit";
 import { notifyStorefrontRevalidate } from "@/lib/revalidate-storefront";
+import { DESTRUCTIVE_CONFIRMATION_WORD } from "@/lib/validators/product";
 import {
+  bulkDeleteTestimonialsSchema,
+  bulkToggleTestimonialsSchema,
   deleteTestimonialSchema,
   testimonialPayloadSchema,
   toggleTestimonialPublishSchema,
   updateTestimonialSchema,
+  type BulkDeleteTestimonialsInput,
+  type BulkToggleTestimonialsInput,
   type DeleteTestimonialInput,
   type TestimonialFormInput,
   type ToggleTestimonialPublishInput,
@@ -439,6 +448,228 @@ export async function deleteTestimonialAction(
     return {
       ok: false,
       error: "Gagal menghapus testimoni. Silakan coba lagi.",
+    };
+  }
+}
+
+export async function bulkToggleTestimonialsAction(
+  input: BulkToggleTestimonialsInput,
+): Promise<TestimonialActionResult<{ affectedCount: number }>> {
+  const auth = await requireAdminAction();
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "testimonial_bulk",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial_batch",
+      metadata: {
+        limitAction: "testimonial_bulk",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
+  }
+
+  const parsed = bulkToggleTestimonialsSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Parameter aksi massal testimoni tidak valid.",
+      fieldErrors: mapZodFieldErrors(parsed.error),
+    };
+  }
+
+  const { ids, isPublished } = parsed.data;
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.testimonial.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, productId: true },
+      });
+
+      if (existing.length === 0) {
+        return null;
+      }
+
+      const existingIds = existing.map((item) => item.id);
+      await tx.testimonial.updateMany({
+        where: { id: { in: existingIds } },
+        data: { isPublished },
+      });
+
+      return {
+        affectedIds: existingIds,
+        productIds: existing.map((item) => item.productId),
+      };
+    });
+
+    if (!result) {
+      return { ok: false, error: "Testimoni yang dipilih tidak ditemukan." };
+    }
+
+    const capped = buildCappedIdsMetadata(result.affectedIds);
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "TESTIMONIAL_BULK_TOGGLED",
+      category: AuditCategory.TESTIMONIAL,
+      status: AuditStatus.SUCCESS,
+      targetType: "testimonial_batch",
+      targetId: null,
+      metadata: {
+        isPublished,
+        requestedCount: ids.length,
+        affectedCount: result.affectedIds.length,
+        count: capped.count,
+        sampleIds: capped.sampleIds,
+        truncated: capped.truncated,
+      },
+    });
+
+    await invalidateTestimonialCaches(...result.productIds);
+    return { ok: true, data: { affectedCount: result.affectedIds.length } };
+  } catch (error) {
+    console.error("[bulkToggleTestimonialsAction] Error:", error);
+    return {
+      ok: false,
+      error: "Gagal memperbarui status testimoni secara massal.",
+    };
+  }
+}
+
+export async function bulkDeleteTestimonialsAction(
+  input: BulkDeleteTestimonialsInput,
+): Promise<TestimonialActionResult<{ deletedCount: number }>> {
+  const auth = await requireAdminAction();
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+
+  const reqCtx = await extractRequestContext();
+  const rl = await consumeAdminRateLimit({
+    action: "testimonial_bulk",
+    userId: auth.admin.id,
+    ipAddress: reqCtx.ipAddress,
+  });
+
+  if (!rl.allowed) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_RATE_LIMIT_EXCEEDED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial_batch",
+      metadata: {
+        limitAction: "testimonial_bulk",
+        retryAfterSeconds: rl.retryAfterSeconds,
+      },
+    });
+    return {
+      ok: false,
+      error: `Terlalu banyak permintaan. Silakan coba lagi dalam ${rl.retryAfterSeconds} detik.`,
+    };
+  }
+
+  const rawConfirm =
+    typeof input?.confirmationText === "string"
+      ? input.confirmationText.trim()
+      : "";
+  if (rawConfirm !== DESTRUCTIVE_CONFIRMATION_WORD) {
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "SECURITY_DESTRUCTIVE_CONFIRMATION_FAILED",
+      category: AuditCategory.SECURITY,
+      status: AuditStatus.BLOCKED,
+      targetType: "testimonial_batch",
+      targetId: null,
+      metadata: {
+        attemptedAction: "bulkDeleteTestimonialsAction",
+        batchSize: Array.isArray(input?.ids) ? input.ids.length : 0,
+      },
+    });
+  }
+
+  const parsed = bulkDeleteTestimonialsSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Konfirmasi atau daftar testimoni yang dipilih tidak valid.",
+      fieldErrors: mapZodFieldErrors(parsed.error),
+    };
+  }
+
+  const { ids } = parsed.data;
+
+  try {
+    const deleted = await prisma.$transaction(async (tx) => {
+      const existing = await tx.testimonial.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, productId: true },
+      });
+
+      if (existing.length === 0) {
+        return null;
+      }
+
+      const existingIds = existing.map((item) => item.id);
+      await tx.testimonial.deleteMany({
+        where: { id: { in: existingIds } },
+      });
+
+      return {
+        deletedIds: existingIds,
+        productIds: existing.map((item) => item.productId),
+      };
+    });
+
+    if (!deleted) {
+      return { ok: false, error: "Testimoni yang dipilih tidak ditemukan." };
+    }
+
+    const capped = buildCappedIdsMetadata(deleted.deletedIds);
+    await writeAdminAuditLog({
+      actorUserId: auth.admin.id,
+      actorEmail: auth.admin.email,
+      action: "TESTIMONIAL_BULK_DELETED",
+      category: AuditCategory.TESTIMONIAL,
+      status: AuditStatus.SUCCESS,
+      targetType: "testimonial_batch",
+      targetId: null,
+      metadata: {
+        requestedCount: ids.length,
+        deletedCount: deleted.deletedIds.length,
+        count: capped.count,
+        sampleIds: capped.sampleIds,
+        truncated: capped.truncated,
+      },
+    });
+
+    await invalidateTestimonialCaches(...deleted.productIds);
+    return { ok: true, data: { deletedCount: deleted.deletedIds.length } };
+  } catch (error) {
+    console.error("[bulkDeleteTestimonialsAction] Error:", error);
+    return {
+      ok: false,
+      error: "Gagal menghapus testimoni secara massal. Silakan coba lagi.",
     };
   }
 }

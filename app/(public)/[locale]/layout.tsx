@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { AnnouncementBar } from "@/components/storefront/announcement-bar";
 import { StorefrontMotionProvider } from "@/components/storefront/motion-primitives";
 import { PublicFooter } from "@/components/storefront/public-footer";
@@ -10,8 +11,13 @@ import {
   LOCALES,
   getDictionary,
   isValidLocale,
+  type Dictionary,
+  type Locale,
 } from "@/lib/i18n";
-import { getPublicStoreSettings } from "@/lib/queries/store-settings";
+import {
+  getDefaultStoreSettings,
+  getPublicStoreSettings,
+} from "@/lib/queries/store-settings";
 
 interface PublicLocaleLayoutProps {
   children: ReactNode;
@@ -52,6 +58,47 @@ function NavbarFallback() {
   );
 }
 
+async function AnnouncementBarLoader({ locale }: { locale: Locale }) {
+  await connection();
+  const storeSettings = await getPublicStoreSettings();
+
+  return (
+    <AnnouncementBar
+      locale={locale}
+      enabled={storeSettings.announcementEnabled}
+      tone={storeSettings.announcementTone}
+      textId={storeSettings.announcementTextId}
+      textEn={storeSettings.announcementTextEn}
+      href={storeSettings.announcementHref}
+      ctaId={storeSettings.announcementCtaId}
+      ctaEn={storeSettings.announcementCtaEn}
+      updatedAt={storeSettings.updatedAt}
+    />
+  );
+}
+
+async function PublicFooterLoader({
+  locale,
+  nav,
+  footer,
+}: {
+  locale: Locale;
+  nav: Dictionary["nav"];
+  footer: Dictionary["footer"];
+}) {
+  await connection();
+  const storeSettings = await getPublicStoreSettings();
+
+  return (
+    <PublicFooter
+      locale={locale}
+      nav={nav}
+      footer={footer}
+      storeSettings={storeSettings}
+    />
+  );
+}
+
 export default async function PublicLocaleLayout({
   children,
   params,
@@ -62,10 +109,8 @@ export default async function PublicLocaleLayout({
     notFound();
   }
 
-  const [dict, storeSettings] = await Promise.all([
-    Promise.resolve(getDictionary(locale)),
-    getPublicStoreSettings(),
-  ]);
+  const dict = getDictionary(locale);
+  const defaultStoreSettings = getDefaultStoreSettings();
 
   return (
     <div
@@ -81,17 +126,7 @@ export default async function PublicLocaleLayout({
 
       <StorefrontMotionProvider>
         <Suspense fallback={null}>
-          <AnnouncementBar
-            locale={locale}
-            enabled={storeSettings.announcementEnabled}
-            tone={storeSettings.announcementTone}
-            textId={storeSettings.announcementTextId}
-            textEn={storeSettings.announcementTextEn}
-            href={storeSettings.announcementHref}
-            ctaId={storeSettings.announcementCtaId}
-            ctaEn={storeSettings.announcementCtaEn}
-            updatedAt={storeSettings.updatedAt}
-          />
+          <AnnouncementBarLoader locale={locale} />
         </Suspense>
 
         <Suspense fallback={<NavbarFallback />}>
@@ -102,12 +137,22 @@ export default async function PublicLocaleLayout({
           {children}
         </main>
 
-        <PublicFooter
-          locale={locale}
-          nav={dict.nav}
-          footer={dict.footer}
-          storeSettings={storeSettings}
-        />
+        <Suspense
+          fallback={
+            <PublicFooter
+              locale={locale}
+              nav={dict.nav}
+              footer={dict.footer}
+              storeSettings={defaultStoreSettings}
+            />
+          }
+        >
+          <PublicFooterLoader
+            locale={locale}
+            nav={dict.nav}
+            footer={dict.footer}
+          />
+        </Suspense>
       </StorefrontMotionProvider>
     </div>
   );

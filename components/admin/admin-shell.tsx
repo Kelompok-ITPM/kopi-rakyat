@@ -27,6 +27,7 @@ import {
   SlidersHorizontal,
   Store,
   User,
+  X,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import {
@@ -37,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -496,10 +498,11 @@ export function AdminShell({
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="admin-console-dark flex w-72 flex-col gap-0 border-r border-admin-border bg-admin-surface p-0 text-admin-fg"
+                showCloseButton={false}
+                className="admin-console-dark flex flex-col gap-0 border-r border-admin-border bg-admin-surface p-0 text-admin-fg data-[side=left]:w-72! data-[side=left]:sm:max-w-xs!"
               >
-                <SheetHeader className="shrink-0 border-b border-admin-border px-5 py-4 text-left">
-                  <div className="flex items-center gap-3 pr-8">
+                <SheetHeader className="relative shrink-0 border-b border-admin-border px-5 py-4 pr-16 text-left">
+                  <div className="flex items-center gap-3">
                     <Image
                       src="/images/logo.png"
                       alt="Logo Kopi Rakyat"
@@ -517,6 +520,15 @@ export function AdminShell({
                       </SheetDescription>
                     </div>
                   </div>
+                  <SheetClose asChild>
+                    <button
+                      type="button"
+                      aria-label="Tutup panel"
+                      className="absolute right-3 top-3 inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl text-admin-fg-muted transition-colors hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+                    >
+                      <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </SheetClose>
                 </SheetHeader>
 
                 <AdminNavList

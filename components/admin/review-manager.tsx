@@ -54,6 +54,7 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -997,15 +998,25 @@ export function ReviewManager({
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
           side="right"
-          className="admin-console-dark flex w-full flex-col gap-0 border-l border-admin-border-strong bg-admin-surface p-0 text-admin-fg sm:max-w-3xl"
+          showCloseButton={false}
+          className="admin-console-dark flex flex-col gap-0 border-l border-admin-border-strong bg-admin-surface p-0 text-admin-fg data-[side=right]:w-full! data-[side=right]:sm:max-w-3xl!"
         >
-          <SheetHeader className="shrink-0 border-b border-admin-border px-5 py-4 pr-14 text-left">
+          <SheetHeader className="relative shrink-0 border-b border-admin-border px-5 py-4 pr-16 text-left">
             <SheetTitle className="font-display text-xl font-semibold text-admin-fg">
               {editingItem ? "Edit Testimoni" : "Tambah Testimoni Baru"}
             </SheetTitle>
             <SheetDescription className="text-xs text-admin-fg-muted">
               Kelola ulasan pelanggan pilihan untuk etalase Kopi Rakyat.
             </SheetDescription>
+            <SheetClose asChild>
+              <button
+                type="button"
+                aria-label="Tutup panel"
+                className="absolute right-3 top-3 inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl text-admin-fg-muted transition-colors hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+              >
+                <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </SheetClose>
           </SheetHeader>
 
           <form

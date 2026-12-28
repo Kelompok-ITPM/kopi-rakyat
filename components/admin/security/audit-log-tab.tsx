@@ -462,22 +462,22 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
             <Table>
               <TableHeader className="bg-admin-subtle">
                 <TableRow className="border-admin-border hover:bg-transparent">
-                  <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
+                  <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
                     Waktu
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
+                  <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
                     Aksi &amp; Kategori
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
+                  <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
                     Status
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
+                  <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
                     Aktor
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
+                  <TableHead className="px-3 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
                     Target
                   </TableHead>
-                  <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
+                  <TableHead className="min-w-[200px] px-3 py-3 text-xs font-semibold uppercase tracking-wider text-admin-fg-muted">
                     Detail / IP
                   </TableHead>
                 </TableRow>
@@ -491,11 +491,11 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
                       key={log.id}
                       className="border-admin-border hover:bg-admin-subtle/40"
                     >
-                      <TableCell className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-medium tabular-nums text-admin-cream">
+                      <TableCell className="whitespace-nowrap px-3 py-3 font-mono text-xs font-medium tabular-nums text-admin-cream">
                         {formatDateTimeId(log.createdAt, true)}
                       </TableCell>
 
-                      <TableCell className="whitespace-normal px-4 py-3.5">
+                      <TableCell className="max-w-[230px] whitespace-normal px-3 py-3">
                         <div className="space-y-1">
                           <p className="text-sm font-semibold text-admin-fg">
                             {formatAuditActionLabel(log.action)}
@@ -507,14 +507,14 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
                             >
                               {log.category}
                             </Badge>
-                            <span className="font-mono text-[11px] text-admin-fg-muted">
+                            <span className="break-all font-mono text-[11px] text-admin-fg-muted">
                               {log.action}
                             </span>
                           </div>
                         </div>
                       </TableCell>
 
-                      <TableCell className="whitespace-nowrap px-4 py-3.5">
+                      <TableCell className="whitespace-nowrap px-3 py-3">
                         <Badge
                           variant="secondary"
                           className={cn(
@@ -526,7 +526,7 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
                         </Badge>
                       </TableCell>
 
-                      <TableCell className="whitespace-nowrap px-4 py-3.5 text-xs text-admin-fg">
+                      <TableCell className="max-w-[170px] whitespace-normal break-all px-3 py-3 text-xs text-admin-fg">
                         {log.actorEmail ?? (
                           <span className="text-admin-fg-muted">
                             Sistem / Anonim
@@ -534,18 +534,18 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
                         )}
                       </TableCell>
 
-                      <TableCell className="whitespace-normal px-4 py-3.5">
+                      <TableCell className="max-w-[130px] whitespace-normal px-3 py-3">
                         {log.targetType || log.targetId ? (
                           <div className="space-y-0.5">
                             {log.targetType ? (
-                              <p className="text-xs font-medium text-admin-fg">
+                              <p className="truncate text-xs font-medium text-admin-fg">
                                 {log.targetType}
                               </p>
                             ) : null}
                             {log.targetId ? (
                               <p
                                 title={log.targetId}
-                                className="max-w-[160px] truncate font-mono text-[11px] text-admin-fg-muted"
+                                className="max-w-[130px] truncate font-mono text-[11px] text-admin-fg-muted"
                               >
                                 {log.targetId}
                               </p>
@@ -556,7 +556,7 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
                         )}
                       </TableCell>
 
-                      <TableCell className="max-w-xs whitespace-normal px-4 py-3.5">
+                      <TableCell className="min-w-[200px] whitespace-normal px-3 py-3">
                         <div className="space-y-1">
                           <span className="inline-flex rounded-md bg-admin-canvas px-2 py-0.5 font-mono text-[11px] text-admin-fg-muted">
                             IP: {log.ipAddress?.trim() || "Akses Lokal"}
@@ -566,7 +566,7 @@ export function AuditLogTab({ auditLogs, filters }: AuditLogTabProps) {
                               {metadataEntries.map((entry) => (
                                 <span
                                   key={entry.key}
-                                  className="inline-flex rounded-md bg-admin-subtle px-1.5 py-0.5 text-[11px] text-admin-fg-muted"
+                                  className="inline-flex max-w-full flex-wrap break-all rounded-md bg-admin-subtle px-1.5 py-0.5 text-[11px] text-admin-fg-muted"
                                 >
                                   <span className="font-medium text-admin-fg">
                                     {entry.key}:

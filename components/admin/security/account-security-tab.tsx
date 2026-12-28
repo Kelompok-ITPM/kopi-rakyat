@@ -17,6 +17,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
+  X,
 } from "lucide-react";
 import { changeAdminPasswordAction } from "@/app/actions/security";
 import {
@@ -33,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -1194,7 +1196,19 @@ export function AccountSecurityTab({
 
       {/* Dialog: Buat Ulang Kode Cadangan */}
       <Dialog open={regenDialogOpen} onOpenChange={handleCloseRegenDialog}>
-        <DialogContent className="admin-console-dark rounded-3xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-lg">
+        <DialogContent
+          showCloseButton={false}
+          className="admin-console-dark rounded-3xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-lg"
+        >
+          <DialogClose asChild>
+            <button
+              type="button"
+              aria-label="Tutup panel"
+              className="absolute right-3 top-3 inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl text-admin-fg-muted transition-colors hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+            >
+              <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </DialogClose>
           {regeneratedCodes ? (
             <>
               <DialogHeader>
@@ -1374,7 +1388,19 @@ export function AccountSecurityTab({
 
       {/* Dialog: Nonaktifkan 2FA */}
       <Dialog open={disableDialogOpen} onOpenChange={handleCloseDisableDialog}>
-        <DialogContent className="admin-console-dark rounded-3xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-md">
+        <DialogContent
+          showCloseButton={false}
+          className="admin-console-dark rounded-3xl border border-admin-border-strong bg-admin-surface text-admin-fg sm:max-w-md"
+        >
+          <DialogClose asChild>
+            <button
+              type="button"
+              aria-label="Tutup panel"
+              className="absolute right-3 top-3 inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl text-admin-fg-muted transition-colors hover:bg-admin-subtle hover:text-admin-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-copper"
+            >
+              <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </DialogClose>
           <form onSubmit={handleDisableTwoFactor} noValidate>
             <DialogHeader>
               <DialogTitle className="text-[1rem] font-bold text-admin-fg">

@@ -442,7 +442,7 @@ export function ProductGallery({
       : null;
 
   return (
-    <div className="lg:sticky lg:top-24">
+    <div className="lg:sticky lg:top-[calc(6rem+var(--kr-announcement-h,0px))]">
       <div className="flex flex-col gap-3.5 lg:flex-row lg:items-start lg:gap-4">
         {/* Main Museum-Mat Stage Card + Stage Utility Bar (Zero overlays over image) */}
         <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-3xl border border-surface-border bg-surface lg:order-2">

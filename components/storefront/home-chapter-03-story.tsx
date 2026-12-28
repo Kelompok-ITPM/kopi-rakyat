@@ -124,7 +124,7 @@ function StoryCurtainLayer({
       aria-hidden={!interactive || undefined}
       inert={!interactive || undefined}
       className={cn(
-        "relative flex h-full w-full flex-col overflow-hidden px-6 pt-20 pb-5 md:pt-24 md:pb-6 [@media(max-height:820px)]:pt-[5.5rem] [@media(max-height:820px)]:pb-4 lg:px-10 xl:px-12",
+        "relative flex h-full w-full flex-col overflow-hidden px-6 pt-[calc(5rem+var(--kr-announcement-h,0px))] pb-5 md:pt-[calc(6rem+var(--kr-announcement-h,0px))] md:pb-6 [@media(max-height:820px)]:pt-[calc(5.5rem+var(--kr-announcement-h,0px))] [@media(max-height:820px)]:pb-4 lg:px-10 xl:px-12",
         isCream
           ? "bg-surface-muted text-copy-primary"
           : "bg-studio text-studio-foreground",
@@ -1250,7 +1250,7 @@ function MobileStoryCarouselSection({
     <section
       id="chapter-03"
       aria-labelledby="chapter-03-heading"
-      className="scroll-mt-16 border-t border-surface-border bg-surface-muted text-copy-primary"
+      className="scroll-mt-[calc(4rem+var(--kr-announcement-h,0px))] border-t border-surface-border bg-surface-muted text-copy-primary"
     >
       {/* Cream Boundary Sentinel at top of mobile Ch 03 so fixed mobile navbar stays Solid Cream */}
       <div
@@ -1501,7 +1501,7 @@ function ReducedMotionStorySection({
     <section
       id="chapter-03"
       aria-labelledby="chapter-03-heading"
-      className="scroll-mt-16 border-t border-surface-border bg-surface-muted text-copy-primary"
+      className="scroll-mt-[calc(4rem+var(--kr-announcement-h,0px))] border-t border-surface-border bg-surface-muted text-copy-primary"
     >
       <div
         id="home-cream-boundary"

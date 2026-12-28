@@ -139,7 +139,7 @@ export function HomeChapter04Spectrum({
     <section
       id="chapter-04"
       aria-labelledby="chapter-04-heading"
-      className="scroll-mt-20 bg-base py-16 sm:py-20 lg:py-24"
+      className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] bg-base py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Centered Header */}

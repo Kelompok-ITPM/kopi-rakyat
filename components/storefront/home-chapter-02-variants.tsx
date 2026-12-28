@@ -984,7 +984,7 @@ function MobileAndReducedVariantsStage({
     <section
       id="chapter-02"
       aria-labelledby="chapter-02-heading"
-      className="scroll-mt-20 border-t border-studio-border bg-studio pt-20 pb-14 text-studio-foreground sm:pt-24 sm:pb-16 lg:py-20"
+      className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] border-t border-studio-border bg-studio pt-20 pb-14 text-studio-foreground sm:pt-24 sm:pb-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Header + Persistent Escape Hatch */}

@@ -148,7 +148,7 @@ export default async function AboutUsPage({ params }: AboutUsPageProps) {
 
           <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
             {/* Left Sticky Editorial Cupping & 4 Grind Textures Photo */}
-            <figure className="space-y-3 lg:sticky lg:top-28 lg:col-span-5">
+            <figure className="space-y-3 lg:sticky lg:top-[calc(7rem+var(--kr-announcement-h,0px))] lg:col-span-5">
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border border-surface-border bg-surface">
                 <Image
                   src="/images/about/about-cupping-grinds.jpg"

@@ -243,7 +243,7 @@ export function LandingTestimonialsWall({
     <section
       id="chapter-06"
       aria-labelledby="testimonials-preview-heading"
-      className="scroll-mt-20 border-t border-surface-border bg-surface py-16 sm:py-20 lg:py-24"
+      className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] border-t border-surface-border bg-surface py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">

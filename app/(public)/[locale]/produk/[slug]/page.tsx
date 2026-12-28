@@ -308,7 +308,7 @@ async function ProductDetailContent({
       <section
         id="roastery-profile"
         aria-labelledby="roastery-profile-heading"
-        className="scroll-mt-20 bg-studio py-14 text-studio-foreground sm:py-16 lg:py-20"
+        className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] bg-studio py-14 text-studio-foreground sm:py-16 lg:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">

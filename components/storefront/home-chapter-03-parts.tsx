@@ -918,7 +918,7 @@ export function SpecialPillarsShowcase({
           /* Interactive Open-Editorial Split Showcase (Desktop Split / Mobile Tap-to-Switch) */
           <div className="mt-12 grid grid-cols-1 items-start gap-8 border-t border-surface-border pt-10 lg:grid-cols-12 lg:gap-12">
             {/* Left (Desktop) / Top (Mobile): Active Craft Visual Frame */}
-            <div className="lg:sticky lg:top-28 lg:col-span-5">
+            <div className="lg:sticky lg:top-[calc(7rem+var(--kr-announcement-h,0px))] lg:col-span-5">
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border border-surface-border bg-surface">
                 {SPECIAL_PILLARS_CONFIG.map((config, index) => {
                   const pillar = specialCopy.pillars[index];

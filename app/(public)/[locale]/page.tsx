@@ -173,7 +173,7 @@ async function Chapter02VariantsSection({
 
 function Chapter04SpectrumSkeleton() {
   return (
-    <section id="chapter-04" className="scroll-mt-20 bg-base py-16 sm:py-20">
+    <section id="chapter-04" className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] bg-base py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-xl space-y-3 text-center">
           <div className="mx-auto h-4 w-40 animate-pulse rounded bg-surface-muted" />
@@ -217,7 +217,7 @@ function LatestDropSkeleton() {
   return (
     <section
       id="chapter-05"
-      className="scroll-mt-20 border-t border-surface-border bg-base py-14 sm:py-16 lg:py-20"
+      className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] border-t border-surface-border bg-base py-14 sm:py-16 lg:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-xl space-y-3 text-center">
@@ -278,7 +278,7 @@ async function Chapter05LatestDropSection({
     <section
       id="chapter-05"
       aria-labelledby="latest-drop-heading"
-      className="scroll-mt-20 border-t border-surface-border bg-base py-16 sm:py-20 lg:py-24"
+      className="scroll-mt-[calc(5rem+var(--kr-announcement-h,0px))] border-t border-surface-border bg-base py-16 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <EditorialReveal className="mx-auto max-w-xl text-center">

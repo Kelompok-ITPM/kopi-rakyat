@@ -1054,8 +1054,8 @@ export function ReviewManager({
                   ) : null}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
+                  <div className="space-y-1.5 sm:col-span-5">
                     <Label>Sumber *</Label>
                     <Select
                       value={form.source}
@@ -1066,7 +1066,7 @@ export function ReviewManager({
                         }))
                       }
                     >
-                      <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg">
+                      <SelectTrigger className="min-h-11 w-full min-w-0 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg [&>span]:truncate">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
@@ -1079,7 +1079,7 @@ export function ReviewManager({
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 sm:col-span-7">
                     <Label>Produk Terkait (Opsional)</Label>
                     <Select
                       value={form.productId || "NONE"}
@@ -1090,7 +1090,7 @@ export function ReviewManager({
                         }))
                       }
                     >
-                      <SelectTrigger className="min-h-11 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg">
+                      <SelectTrigger className="min-h-11 w-full min-w-0 rounded-xl border-admin-border-strong bg-admin-canvas text-admin-fg [&>span]:truncate">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="admin-console-dark border-admin-border-strong bg-admin-surface text-admin-fg">
